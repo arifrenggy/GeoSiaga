@@ -613,3 +613,21 @@ test('precache: chunk kesiapsiagaan keluarga ikut precache offline', () => {
   assert.ok(urls.includes('/assets/EmergencyGuideModal-QwE456.js'));
   assert.ok(!urls.some((url) => url.startsWith('/api/')), 'respons API tidak di-precache');
 });
+
+test('proxy fasilitas: server utama 502 -> cermin publik dicoba berurutan', async () => {
+  const urls = [];
+  const handler = createFacilitiesHandler({
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url.includes('overpass-api.de')) return { ok: false, status: 502, json: async () => ({}) };
+      return overpassOkResponse();
+    }
+  });
+  const res = await handler(new Request('http://localhost/api/facilities?lat=-5.148&lon=119.433'));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).available, true);
+  assert.deepEqual(urls, [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter'
+  ]);
+});

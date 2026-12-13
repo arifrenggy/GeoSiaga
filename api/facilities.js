@@ -44,7 +44,14 @@ import {
 } from '../src/utils/facilities.js';
 
 export const DEFAULT_OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
-const OVERPASS_TIMEOUT_MS = 25000;
+// Cermin publik Overpass sebagai cadangan bila server utama penuh (502/429)
+// atau timeout. Dicoba berurutan, hasil sukses pertama yang dipakai dan
+// di-cache 12 jam, jadi beban tambahan ke cermin sangat kecil.
+export const OVERPASS_MIRROR_URLS = [
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+];
+const OVERPASS_TIMEOUT_MS = 15000;
 const MAX_CACHE_ENTRIES = 500;
 
 /** URL Overpass dari env bila valid (https), selain itu bawaan publik. */
@@ -98,11 +105,14 @@ export function createFacilitiesHandler({
   overpassUrl
 } = {}) {
   const inFlight = new Map();
-  const endpoint = overpassUrl
-    ? resolveOverpassUrl(overpassUrl)
-    : resolveOverpassUrl(
-        typeof process !== 'undefined' ? process.env?.OVERPASS_API_URL : undefined
-      );
+  const configuredUrl =
+    overpassUrl ||
+    (typeof process !== 'undefined' ? process.env?.OVERPASS_API_URL : undefined);
+  // Env eksplisit dihormati sebagai satu-satunya endpoint; tanpa env, coba
+  // server utama lalu cermin publik berurutan.
+  const endpoints = configuredUrl
+    ? [resolveOverpassUrl(configuredUrl)]
+    : [DEFAULT_OVERPASS_URL, ...OVERPASS_MIRROR_URLS];
 
   function pruneCache() {
     if (cache.size <= MAX_CACHE_ENTRIES) return;
@@ -116,6 +126,18 @@ export function createFacilitiesHandler({
   }
 
   async function queryOverpass(center) {
+    let last = null;
+    for (const endpoint of endpoints) {
+      const result = await queryOverpassOnce(endpoint, center);
+      if (result.ok) return result;
+      last = result;
+      // Hanya kegagalan ketersediaan yang layak dicoba ke cermin berikutnya.
+      if (![502, 503, 504].includes(result.status)) return result;
+    }
+    return last;
+  }
+
+  async function queryOverpassOnce(endpoint, center) {
     const query = buildOverpassQuery(center.lat, center.lon, FACILITIES_RADIUS_M);
     const doFetch = fetchImpl || fetch;
     let response;
