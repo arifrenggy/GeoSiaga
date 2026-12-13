@@ -1,33 +1,70 @@
 /**
  * GeoSiaga Peringatan Dini — Push Notification berbasis daerah
  *
- * - Warga mendaftar dari aplikasi (izin notifikasi + pilih kota)
+ * - Warga mendaftar dari aplikasi (izin notifikasi + kota utama + maks 5 favorit
+ *   lokasi termasuk kota utama, preferensi jenis, jam tenang)
  * - Server memantau sumber data bencana secara berkala:
- *     1. Gempa BMKG (M >= 5, dirasakan / signifikan) -> sesuai radius dari kota warga
- *     2. Potensi tsunami -> siaran ke SEMUA pendaftar
- *     3. Hujan sangat lebat (Open-Meteo) per kota pendaftar
- *     4. Karhutla (NASA FIRMS) jika >= 3 titik api dalam 50 km dari kota
- * - Notifikasi dikirim sebagai Web Push dengan pola getar alarm
+ *     1. Gempa BMKG (M >= 5) -> lokasi favorit terdekat/paling relevan,
+ *        satu payload per endpoint; potensi tsunami -> semua pelanggan
+ *     2. Hujan sangat lebat & bakal hujan (Open-Meteo) per lokasi favorit
+ *     3. Kualitas udara per lokasi favorit
+ *     4. Karhutla (NASA FIRMS) per lokasi favorit
+ *     5. Perubahan data: per lokasi favorit; gunung/titik panas nasional
+ *        sekali per endpoint
+ *     6. Laporan berkala kota utama menurut zona kota masing-masing
+ * - Semua pemeriksa menghormati preferensi jenis + jam tenang
+ *   (lihat deliveryGate di server/pushRules.mjs untuk keputusannya).
+ * - Riwayat peringatan maks 50 per penerima disimpan di record langganan,
+ *   tanpa endpoint/kunci di dalam entri. Uji/simulasi admin TIDAK dicatat
+ *   sebagai peringatan nyata dan tidak melewati gerbang preferensi, karena
+ *   itu tindakan admin eksplisit berlabel uji/simulasi.
  *
  * Penyimpanan sederhana berbasis file (portabel, tanpa database):
- *   data/push-subscribers.json  - daftar langganan
- *   data/push-state.json         - dedup (id kejadian yang sudah dikirim)
+ *   data/push-subscribers.json  - daftar langganan skema v2
+ *   data/push-state.json         - dedup/cooldown/revisi/jadwal
+ *
+ * Keamanan race: semua mutasi daftar langganan (subscribe, unsubscribe,
+ * penghapusan kedaluwarsa, flush riwayat) diserialkan dengan mutex
+ * in-process dan ditulis atomik (tmp + rename). Ini aman untuk satu
+ * instance server; multi-instance yang berbagi file yang sama TIDAK aman
+ * dan butuh database.
  */
 
 import webpush from 'web-push';
 import volcanoesHandler from '../api/volcanoes.js';
 import hotspotsHandler from '../api/hotspots.js';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { constants as fsConstants } from 'node:fs';
+import { copyFile, readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   affectedRadiusKm,
+  appendHistoryEntries,
+  buildSubscriptionRecord,
+  cityKey,
+  dailyReportDecision,
+  deliveryGate,
+  groupSubscribersByLocation,
+  hasTsunamiPotential,
   haversineKm,
   heavyRainDecision,
+  historyForEndpoint,
   isAuthorizedAdmin,
   isCooldownActive,
+  isQuakeFresh,
+  localTimeForCity,
+  migrateSubscribers,
+  normalizePushState,
+  parseBmkgEpoch,
   parseOpenMeteoLocalEpoch,
+  prunePushState,
   quakeAlertDecision,
+  quakeEventKey,
+  quakeRevisionDecision,
+  recipientStateKey,
+  subscriberLocations,
+  validateHistoryInput,
   validateSubscriptionInput,
   wildfireDecision,
   zoneLabelForTimezone
@@ -72,8 +109,8 @@ async function readJson(file, fallback) {
   }
 }
 
-// Tulis file diserialkan per berkas + nama tmp unik, agar penulisan
-// bersamaan (subscribe saat watcher berjalan) tidak saling menimpa.
+// Tulis file diserialkan per berkas + nama tmp unik + rename atomik, agar
+// penulisan bersamaan tidak saling menimpa atau meninggalkan file separuh.
 const writeQueues = new Map();
 function writeJson(file, data) {
   const previous = writeQueues.get(file) || Promise.resolve();
@@ -81,80 +118,235 @@ function writeJson(file, data) {
     await mkdir(dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
     await writeFile(tmp, JSON.stringify(data, null, 2));
-    const { rename } = await import('node:fs/promises');
     await rename(tmp, file);
   });
   writeQueues.set(file, next);
   return next;
 }
 
+// Mutex in-process untuk siklus baca-ubah-tulis daftar langganan. Tanpa ini,
+// subscribe yang bersamaan dengan flush riwayat bisa saling menimpa walau
+// penulisan filenya sendiri sudah diserialkan.
+let subscribersLock = Promise.resolve();
+function withSubscribersLock(fn) {
+  const run = subscribersLock.catch(() => {}).then(fn);
+  subscribersLock = run.catch(() => {});
+  return run;
+}
+
 async function loadSubscribers() {
   const data = await readJson(SUBS_FILE, { subscribers: [] });
-  return Array.isArray(data?.subscribers) ? data.subscribers : [];
+  // Migrasi lazy: record lama menjadi v2 di memori dan ikut tersimpan pada
+  // penulisan berikutnya (subscribe/flush riwayat/unsubscribe).
+  return migrateSubscribers(Array.isArray(data?.subscribers) ? data.subscribers : []);
+}
+
+// Cadangan sekali-jalan sebelum file langganan format lama (v1) pertama kali
+// ditimpa hasil migrasi v2. Salinan disimpan di volume yang sama
+// (push-subscribers.json.v1-backup.json + push-state.json.pre-v2-backup.json)
+// dan tidak pernah ditimpa lagi, jadi data pra-migrasi selalu bisa dipulihkan
+// manual bila migrasi bermasalah.
+export async function backupFileOnce(file, backup) {
+  try {
+    await copyFile(file, backup, fsConstants.COPYFILE_EXCL);
+    return true;
+  } catch {
+    return false; // backup sudah ada atau file sumber belum ada
+  }
+}
+
+let preV2BackupDone = false;
+async function backupBeforeV2Migration() {
+  if (preV2BackupDone) return;
+  preV2BackupDone = true;
+  const existing = await readJson(SUBS_FILE, null);
+  const list = Array.isArray(existing?.subscribers) ? existing.subscribers : [];
+  if (!list.some((s) => s?.schemaVersion !== 2)) return; // sudah v2 / kosong
+  const a = await backupFileOnce(SUBS_FILE, `${SUBS_FILE}.v1-backup.json`);
+  const b = await backupFileOnce(STATE_FILE, `${STATE_FILE}.pre-v2-backup.json`);
+  console.log(`[push] Cadangan pra-migrasi v2: langganan=${a ? 'dibuat' : 'sudah ada'}, state=${b ? 'dibuat' : 'sudah ada/tidak ada'}`);
 }
 
 async function saveSubscribers(subs) {
+  await backupBeforeV2Migration();
   await writeJson(SUBS_FILE, { subscribers: subs, updatedAt: new Date().toISOString() });
 }
 
 async function loadState() {
-  const state = await readJson(STATE_FILE, {});
-  return {
-    sentQuakes: [],
-    lastRainWarn: {},
-    lastKarhutlaWarn: {},
-    ...(state && typeof state === 'object' ? state : {})
-  };
+  return normalizePushState(await readJson(STATE_FILE, {}));
 }
 
 async function saveState(state) {
-  await writeJson(STATE_FILE, state);
+  await writeJson(STATE_FILE, prunePushState(state));
 }
 
-// Geodesi & radius dampak: lihat server/pushRules.mjs (teruji unit).
+/** Kunci penerima untuk state: hash endpoint, endpoint asli tidak disimpan. */
+function recipientKey(sub) {
+  return createHash('sha256').update(String(sub?.endpoint || '')).digest('hex').slice(0, 16);
+}
+
+function gate(sub, type, urgent, city, now) {
+  return deliveryGate({ type, urgent, preferences: sub?.preferences, city: city || sub?.city, now });
+}
+
+// --- Riwayat: antrean flush per siklus ---
+// Entri dikumpulkan selama satu siklus pemeriksa lalu ditulis sekali di
+// bawah mutex, bukan baca-ubah-tulis per notifikasi. Bila proses mati
+// sebelum flush, push sudah terkirim tetapi riwayatnya hilang — pilihan
+// sadar demi menghindari race dan badai penulisan file.
+const pendingHistory = new Map(); // endpoint -> entri kronologis
+let historyCounter = 0;
+
+function queueHistory(sub, payload, now = Date.now()) {
+  if (!sub?.endpoint || !payload) return;
+  const createdAt = new Date(now).toISOString();
+  const entry = {
+    id: `${createdAt}-${payload.tag || payload.type || 'peringatan'}-${++historyCounter}`,
+    title: payload.title,
+    body: payload.body,
+    type: payload.type,
+    city: payload.cityName || sub.city?.name || '',
+    source: payload.source || '',
+    reason: payload.reason || '',
+    tag: payload.tag || '',
+    createdAt
+  };
+  if (!pendingHistory.has(sub.endpoint)) pendingHistory.set(sub.endpoint, []);
+  pendingHistory.get(sub.endpoint).push(entry);
+}
+
+export async function flushPendingHistory() {
+  if (pendingHistory.size === 0) return 0;
+  const batch = new Map(pendingHistory);
+  pendingHistory.clear();
+  return withSubscribersLock(async () => {
+    const subs = await loadSubscribers();
+    let updated = 0;
+    for (const sub of subs) {
+      const entries = batch.get(sub.endpoint);
+      if (!entries?.length) continue;
+      sub.history = appendHistoryEntries(sub.history, entries);
+      updated++;
+    }
+    if (updated > 0) await saveSubscribers(subs);
+    return updated;
+  });
+}
+
+/**
+ * Kirim + catat riwayat bila berhasil. Hanya untuk peringatan nyata dari
+ * pemeriksa/laporan; uji dan simulasi admin memakai sendPush langsung.
+ */
+async function kirimTercatat(sub, payload, ttlSeconds, { send = sendPush, now = Date.now(), recordHistory } = {}) {
+  const ok = await send(sub, payload, ttlSeconds);
+  if (ok !== false) {
+    if (recordHistory) recordHistory(sub, payload);
+    else queueHistory(sub, payload, now);
+  }
+  return ok;
+}
+
+// Cooldown per kota + penerima; kunci kota lama (sebelum v2) tetap dihormati
+// sebagai lantai agar upgrade tidak mengirim ulang peringatan yang sama.
+function cooldownAktif(stateMap, keyKota, sub, cooldownMs, now) {
+  return isCooldownActive(stateMap[keyKota], cooldownMs, now) ||
+    isCooldownActive(stateMap[recipientStateKey(keyKota, recipientKey(sub))], cooldownMs, now);
+}
+
+function tandaiCooldown(stateMap, keyKota, sub, now) {
+  stateMap[recipientStateKey(keyKota, recipientKey(sub))] = now;
+}
+
+/**
+ * Kirim payload per lokasi ke daftar entri {sub, location} dengan gerbang
+ * preferensi/jam tenang dan cooldown per penerima:
+ * - terkirim atau jenis dimatikan (final) -> cooldown ditandai
+ * - dibungkam jam tenang atau gagal kirim -> cooldown TIDAK ditandai,
+ *   supaya siklus berikutnya mencoba lagi selagi peringatan masih relevan
+ */
+async function kirimPerLokasi(entries, { stateMap, keyKota, cooldownMs, type, urgent = false, ttl, send, now, buatPayload, recordHistory }) {
+  let sent = 0;
+  for (const { sub, location } of entries) {
+    if (stateMap && cooldownAktif(stateMap, keyKota, sub, cooldownMs, now)) continue;
+    const keputusan = gate(sub, type, urgent, location, now);
+    if (!keputusan.send) {
+      if (keputusan.blockedBy === 'type' && stateMap) tandaiCooldown(stateMap, keyKota, sub, now);
+      continue;
+    }
+    const ok = await kirimTercatat(sub, buatPayload(sub, location), ttl, { send, now, recordHistory });
+    if (ok !== false) {
+      sent++;
+      if (stateMap) tandaiCooldown(stateMap, keyKota, sub, now);
+    }
+  }
+  return sent;
+}
 
 // --- Handler HTTP (Web Request/Response standar, sama dengan function Vercel) ---
-export async function pushPublicKeyHandler() {
-  return new Response(JSON.stringify({ publicKey: vapidPublicKey() || null }), {
-    status: 200,
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
     headers: { 'Content-Type': 'application/json; charset=utf-8' }
   });
+}
+
+export async function pushPublicKeyHandler() {
+  return jsonResponse({ publicKey: vapidPublicKey() || null });
 }
 
 export async function pushSubscribeHandler(request) {
   try {
     const body = await request.json();
-    const { subscription, city } = body || {};
     const validationError = validateSubscriptionInput(body);
-    if (validationError) {
-      return new Response(JSON.stringify({ error: validationError }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    if (validationError) return jsonResponse({ error: validationError }, 400);
+
+    const hasil = await withSubscribersLock(async () => {
+      const subs = await loadSubscribers();
+      const idx = subs.findIndex((s) => s.endpoint === body.subscription.endpoint);
+      const record = buildSubscriptionRecord({
+        existing: idx >= 0 ? subs[idx] : null,
+        subscription: body.subscription,
+        city: body.city,
+        preferences: body.preferences,
+        locations: body.locations
       });
-    }
+      if (idx >= 0) subs[idx] = record;
+      else subs.push(record);
+      await saveSubscribers(subs);
+      return { record, total: subs.length };
+    });
 
-    const subs = await loadSubscribers();
-    const idx = subs.findIndex((s) => s.endpoint === subscription.endpoint);
-    const record = {
-      endpoint: subscription.endpoint,
-      keys: subscription.keys,
-      city: { name: city.name, province: city.province || '', lat: city.lat, lon: city.lon },
-      updatedAt: new Date().toISOString()
-    };
-    if (idx >= 0) subs[idx] = record;
-    else subs.push(record);
-    await saveSubscribers(subs);
-
-    return new Response(JSON.stringify({ ok: true, total: subs.length }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    // Ringkasan tersimpan (tanpa endpoint/kunci) agar klien bisa menyinkronkan
+    // UI dengan yang benar-benar diterima server, mis. locations terpotong batas.
+    return jsonResponse({
+      ok: true,
+      total: hasil.total,
+      schemaVersion: hasil.record.schemaVersion,
+      city: hasil.record.city,
+      locations: hasil.record.locations,
+      preferences: hasil.record.preferences
     });
   } catch (err) {
     console.error('[push] Handler gagal:', err.message);
-    return new Response(JSON.stringify({ error: 'Terjadi kesalahan di server.' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' }
-    });
+    return jsonResponse({ error: 'Terjadi kesalahan di server.' }, 500);
+  }
+}
+
+export async function pushHistoryHandler(request) {
+  try {
+    const body = await request.json();
+    const validationError = validateHistoryInput(body);
+    if (validationError) return jsonResponse({ error: validationError }, 400);
+    // Flush dulu agar peringatan yang baru terkirim siklus ini ikut terbaca.
+    await flushPendingHistory().catch((err) => console.error('[push] Flush riwayat gagal:', err.message));
+    const subs = await loadSubscribers();
+    // Endpoint tak dikenal -> riwayat kosong, bukan 404: tidak membocorkan
+    // apakah endpoint tertentu terdaftar. Endpoint sendiri adalah rahasia
+    // perangkat; hanya pemiliknya yang bisa meminta riwayatnya.
+    return jsonResponse({ ok: true, history: historyForEndpoint(subs, body.endpoint) });
+  } catch (err) {
+    console.error('[push] Handler gagal:', err.message);
+    return jsonResponse({ error: 'Terjadi kesalahan di server.' }, 500);
   }
 }
 
@@ -174,21 +366,16 @@ function payloadUjiAlarm() {
 export async function pushTestHandler(request) {
   // Uji alarm mengirim ke SEMUA langganan, jadi wajib kunci admin yang sama
   // dengan simulasi (header x-sim-key). Tanpa kunci, endpoint dimatikan.
+  // Uji admin sengaja melewati preferensi/jam tenang dan tidak masuk riwayat.
   if (!String(process.env.PUSH_SIM_KEY || '').trim()) {
-    return new Response(JSON.stringify({ ok: false, pesan: 'Uji push belum aktif: set PUSH_SIM_KEY di environment' }), {
-      status: 503, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: 'Uji push belum aktif: set PUSH_SIM_KEY di environment' }, 503);
   }
   if (!isAuthorizedAdmin(request, process.env.PUSH_SIM_KEY)) {
-    return new Response(JSON.stringify({ ok: false, pesan: 'Kunci admin salah' }), {
-      status: 401, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: 'Kunci admin salah' }, 401);
   }
   const subs = await loadSubscribers();
   if (subs.length === 0) {
-    return new Response(JSON.stringify({ ok: false, pesan: 'Belum ada langganan' }), {
-      status: 404, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: 'Belum ada langganan' }, 404);
   }
   let ok = 0;
   for (const sub of subs) {
@@ -197,9 +384,7 @@ export async function pushTestHandler(request) {
     ulangiAlarmDarurat(sub, payloadUjiAlarm());
   }
   console.log(`[push] Uji manual: terkirim ${ok} dari ${subs.length} langganan`);
-  return new Response(JSON.stringify({ ok: true, terkirim: ok, total: subs.length }), {
-    status: 200, headers: { 'Content-Type': 'application/json' }
-  });
+  return jsonResponse({ ok: true, terkirim: ok, total: subs.length });
 }
 
 export async function pushStatusHandler() {
@@ -219,39 +404,42 @@ export async function pushStatusHandler() {
       if (g) gempaTerbaru = `${g.Tanggal} ${g.Jam} M${g.Magnitude} ${g.Wilayah}`;
     }
   } catch { /* biarkan null bila BMKG tidak terjangkau */ }
-  return new Response(JSON.stringify({
+  const kotaUnik = new Set();
+  let totalLokasi = 0;
+  for (const sub of subs) {
+    for (const location of subscriberLocations(sub)) {
+      kotaUnik.add(cityKey(location));
+      totalLokasi++;
+    }
+  }
+  return jsonResponse({
     langganan: subs.length,
-    kota: [...new Set(subs.map((s) => s.city?.name).filter(Boolean))].length,
+    kota: kotaUnik.size,
+    lokasiTerdaftar: totalLokasi,
+    skemaLangganan: 2,
     gempaDiUmpanBmkg: gempaDiUmpan,
     gempaTerbaru,
     gempaPernahDikirim: (state.sentQuakes || []).length,
     diperbarui: new Date().toISOString(),
     vapid: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
     intervalMenit: intervalMenit()
-  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
 }
 
 export async function pushUnsubscribeHandler(request) {
   try {
     const body = await request.json();
-    if (!body?.endpoint) {
-      return new Response(JSON.stringify({ error: 'endpoint wajib diisi' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' }
-      });
+    if (!body?.endpoint || typeof body.endpoint !== 'string' || body.endpoint.length > 2048) {
+      return jsonResponse({ error: 'endpoint wajib diisi' }, 400);
     }
-    const subs = (await loadSubscribers()).filter((s) => s.endpoint !== body.endpoint);
-    await saveSubscribers(subs);
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    await withSubscribersLock(async () => {
+      const subs = (await loadSubscribers()).filter((s) => s.endpoint !== body.endpoint);
+      await saveSubscribers(subs);
     });
+    return jsonResponse({ ok: true });
   } catch (err) {
     console.error('[push] Handler gagal:', err.message);
-    return new Response(JSON.stringify({ error: 'Terjadi kesalahan di server.' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' }
-    });
+    return jsonResponse({ error: 'Terjadi kesalahan di server.' }, 500);
   }
 }
 
@@ -285,9 +473,12 @@ async function sendPush(sub, payload, ttlSeconds = 3600) {
     return true;
   } catch (err) {
     if (err.statusCode === 404 || err.statusCode === 410) {
-      // Langganan kedaluwarsa — hapus
-      const subs = (await loadSubscribers()).filter((s) => s.endpoint !== sub.endpoint);
-      await saveSubscribers(subs);
+      // Langganan kedaluwarsa — hapus (di bawah mutex agar tidak menimpa
+      // subscribe/flush riwayat yang bersamaan).
+      await withSubscribersLock(async () => {
+        const subs = (await loadSubscribers()).filter((s) => s.endpoint !== sub.endpoint);
+        await saveSubscribers(subs);
+      }).catch(() => {});
       console.log('[push] Langganan kedaluwarsa dihapus');
     } else if (err.statusCode === 429) {
       console.log('[push] Rate limit dari push service, coba lagi nanti');
@@ -305,38 +496,70 @@ async function sendPush(sub, payload, ttlSeconds = 3600) {
 
 const ALARM_VIBRATE = [500, 200, 500, 200, 500, 200, 500];
 
-// --- Pemeriksa 1: Gempa BMKG ---
-export function buildQuakePayloads(quake, subscriber) {
-  const payloads = [];
-  const decision = quakeAlertDecision(quake, subscriber.city);
-  const distance = decision.distanceKm;
+// --- Alarm darurat berbunyi berulang otomatis (tanpa pengaturan apa pun di HP) ---
+// Pengulangan adalah bagian dari alarm awal yang sudah melewati gerbang
+// preferensi/jam tenang, jadi tidak digerbang ulang dan tidak dicatat
+// sebagai entri riwayat terpisah.
+function alarmRepeatConfig() {
+  const n = Number.parseInt(String(process.env.PUSH_ALARM_REPEAT ?? '').trim(), 10);
+  return {
+    count: Number.isFinite(n) ? n : 4, // 0 = matikan pengulangan
+    sec: Number.parseInt(String(process.env.PUSH_ALARM_REPEAT_SEC ?? '').trim(), 10) || 40,
+  };
+}
+
+function ulangiAlarmDarurat(sub, payload, send = sendPush) {
+  if (!payload.urgent || !payload.tag) return;
+  const { count, sec } = alarmRepeatConfig();
+  if (count <= 0) return;
+  const ttl = payload.tag.startsWith('tsunami-') ? 21600 : 3600;
+  console.log(`[push] Alarm "${payload.tag}" akan dibunyikan ulang ${count}x tiap ${sec} detik`);
+  for (let i = 1; i <= count; i++) {
+    setTimeout(() => {
+      send(sub, { ...payload, renotify: true }, ttl);
+    }, i * sec * 1000);
+  }
+}
+
+// --- Pemeriksa 1: Gempa BMKG (termasuk revisi tsunami/magnitudo) ---
+export function buildQuakePayloads(quake, subscriber, location = subscriber?.city, decision, revision = null) {
+  const city = location || subscriber.city;
+  const hasil = decision || quakeAlertDecision(quake, city);
+  const distance = hasil.distanceKm;
   const m = quake.magnitude;
-  const tsunami = decision.tsunami;
-  if (tsunami) {
+  const reason = revision ? `${revision.reason}. ${hasil.reason}` : hasil.reason;
+  const payloads = [];
+  if (hasil.tsunami) {
     payloads.push({
       title: `⚠️ PERINGATAN TSUNAMI — Gempa M${m.toFixed(1)}`,
-      body: `${quake.wilayah} • Kedalaman ${quake.depth} • ${quake.potensi}. Segera menjauhi pantai dan menuju tempat tinggi! (${Math.round(distance)} km dari ${subscriber.city.name})`,
+      body: `${revision ? `Pembaruan BMKG: ${revision.reason}. ` : ''}${quake.wilayah} • Kedalaman ${quake.depth} • ${quake.potensi}. Segera menjauhi pantai dan menuju tempat tinggi! (${Math.round(distance)} km dari ${city.name})`,
       tag: `tsunami-${quake.id}`,
+      type: 'tsunami',
+      cityName: city.name,
       url: '/?alarm=1',
       vibrate: ALARM_VIBRATE,
       requireInteraction: true,
       urgent: true,
       level: 'urgent',
-      reason: decision.reason,
+      renotify: Boolean(revision),
+      reason,
       source: 'BMKG'
     });
   }
 
   payloads.push({
-    title: `🚨 Gempa M${m.toFixed(1)} — ${quake.wilayah}`,
-    body: `Kedalaman ${quake.depth} • ${Math.round(distance)} km dari ${subscriber.city.name}${subscriber.city.province ? `, ${subscriber.city.province}` : ''} • ${quake.potensi || 'Potensi tsunami belum diketahui'}. Kenapa Anda menerima ini: ${decision.reason}`.trim(),
+    title: `🚨 ${revision ? 'Pembaruan ' : ''}Gempa M${m.toFixed(1)} — ${quake.wilayah}`,
+    body: `${revision ? `Pembaruan BMKG: ${revision.reason}. ` : ''}Kedalaman ${quake.depth} • ${Math.round(distance)} km dari ${city.name}${city.province ? `, ${city.province}` : ''} • ${quake.potensi || 'Potensi tsunami belum diketahui'}. Kenapa Anda menerima ini: ${reason}`.trim(),
     tag: `gempa-${quake.id}`,
+    type: 'gempa',
+    cityName: city.name,
     url: m >= 6 ? '/?alarm=1' : '/',
     vibrate: ALARM_VIBRATE,
     requireInteraction: true,
     urgent: m >= 6,
     level: m >= 6 ? 'urgent' : 'alert',
-    reason: decision.reason,
+    renotify: Boolean(revision),
+    reason,
     source: 'BMKG'
   });
 
@@ -359,6 +582,7 @@ async function fetchFeltQuakes() {
         id: `${g.Tanggal}_${g.Jam}_${g.Coordinates}`,
         tanggal: g.Tanggal,
         jam: g.Jam,
+        epoch: parseBmkgEpoch(g.Tanggal, g.Jam),
         lat: parseFloat(latStr) || 0,
         lon: parseFloat(lonStr) || 0,
         magnitude: parseFloat(g.Magnitude) || 0,
@@ -373,37 +597,136 @@ async function fetchFeltQuakes() {
   }
 }
 
-export async function checkEarthquakes(state, send = sendPush) {
-  const quakes = await fetchFeltQuakes();
-  const subs = await loadSubscribers();
+/**
+ * Gempa dievaluasi ke semua lokasi favorit, tetapi satu endpoint menerima
+ * paling banyak SATU payload per kejadian: lokasi paling relevan dipilih
+ * (tsunami: terdekat; selain itu rasio jarak/radius terkecil), dan payload
+ * tsunami didahulukan dari payload gempa. Bila jenis tsunami dimatikan
+ * tetapi gempa aktif, payload gempa yang dikirim, dan sebaliknya.
+ *
+ * State revisi: state.quakeAlerts[eventKey].recipients[hash] menyimpan
+ * versi {magnitude, tsunami} terakhir yang diterima/ditolak-final tiap
+ * penerima. Revisi tsunami-baru / magnitudo naik >= 0,5 memicu ulang hanya
+ * ke penerima yang versi lamanya memenuhi pemicu. Penerima yang dibungkam
+ * jam tenang atau gagal kirim tidak dicatat, jadi siklus berikutnya
+ * mencoba lagi selagi kejadian masih segar.
+ *
+ * Kompatibilitas: kejadian yang hanya ada di sentQuakes lama (tanpa
+ * quakeAlerts) dianggap sudah terkirim ke semua; siklus pertama hanya
+ * mencatat baseline versi saat itu, revisi berikutnya bisa memicu ulang.
+ */
+export async function checkEarthquakes(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
+  const now = deps.now ?? Date.now();
+  const quakes = deps.quakes ?? await fetchFeltQuakes();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
-  state.sentQuakes = Array.isArray(state.sentQuakes) ? state.sentQuakes : [];
 
   let sent = 0;
   for (const q of quakes) {
-    let penerima = 0;
-    let berhasil = 0;
+    if (!(Number(q.magnitude) >= 5) || !isQuakeFresh(q, now)) continue;
+    const eventKey = quakeEventKey(q);
+    if (!eventKey) continue;
+    const tsunami = hasTsunamiPotential(q.potensi);
+
+    let entry = state.quakeAlerts[eventKey];
+    if (!entry && state.sentQuakes.includes(q.id)) {
+      // State lama: sudah pernah dikirim, versi sebelumnya tidak diketahui.
+      // Catat baseline sekarang; jangan kirim ulang peringatan yang sama.
+      state.quakeAlerts[eventKey] = {
+        id: q.id, magnitude: q.magnitude, tsunami, updatedAt: now, legacy: true, recipients: {}
+      };
+      continue;
+    }
+    if (!entry || typeof entry !== 'object') {
+      entry = { id: q.id, magnitude: q.magnitude, tsunami, updatedAt: now, recipients: {} };
+      state.quakeAlerts[eventKey] = entry;
+    }
+    if (!entry.recipients || typeof entry.recipients !== 'object') entry.recipients = {};
+
+    let deliveredAny = false;
+    let pending = false;
+
     for (const sub of subs) {
-      const decision = quakeAlertDecision(q, sub.city, { sentQuakeIds: state.sentQuakes });
-      if (!decision.send) continue;
-      penerima++;
-      for (const payload of buildQuakePayloads(q, sub)) {
-        const ok = await send(sub, payload, payload.tag.startsWith('tsunami-') ? 21600 : 3600);
-        if (ok !== false) { berhasil++; sent++; }
-        ulangiAlarmDarurat(sub, payload, send);
+      const key = recipientKey(sub);
+      const previous = entry.recipients[key];
+      let revision = null;
+      if (previous) {
+        revision = quakeRevisionDecision(previous, q, { now });
+        if (!revision.retrigger) continue;
+      } else if (entry.legacy) {
+        revision = quakeRevisionDecision(
+          { magnitude: entry.magnitude, tsunami: entry.tsunami }, q, { now }
+        );
+        if (!revision.retrigger) continue;
+      }
+
+      const candidates = subscriberLocations(sub)
+        .map((location) => ({ location, decision: quakeAlertDecision(q, location, { now }) }))
+        .filter((candidate) => candidate.decision.send)
+        .sort((a, b) => {
+          const score = (c) => c.decision.tsunami
+            ? c.decision.distanceKm
+            : c.decision.distanceKm / Math.max(1, c.decision.radiusKm);
+          return score(a) - score(b);
+        });
+      if (candidates.length === 0) continue; // di luar radius semua lokasi
+
+      let outcome = 'final'; // semua payload ditolak jenis yang dimatikan
+      let attempted = false;
+      for (const candidate of candidates) {
+        const payloads = buildQuakePayloads(q, sub, candidate.location, candidate.decision, revision);
+        for (const payload of payloads) {
+          const keputusan = gate(sub, payload.type, payload.urgent, candidate.location, now);
+          if (!keputusan.send) {
+            if (keputusan.blockedBy === 'quiet' && outcome !== 'delivered') outcome = 'pending';
+            continue;
+          }
+          attempted = true;
+          const ok = await kirimTercatat(sub, payload, payload.type === 'tsunami' ? 21600 : 3600, {
+            send, now, recordHistory: deps.recordHistory
+          });
+          if (ok !== false) {
+            deliveredAny = true;
+            sent++;
+            outcome = 'delivered';
+            ulangiAlarmDarurat(sub, payload, send);
+          } else {
+            outcome = 'pending'; // gagal kirim: coba lagi siklus berikutnya
+          }
+          break; // satu payload per endpoint per kejadian
+        }
+        if (attempted) break;
+      }
+
+      if (outcome === 'pending') {
+        pending = true;
+      } else {
+        // Terkirim atau ditolak final oleh preferensi: catat versi ini agar
+        // peringatan yang sama tidak diulang, revisi berikutnya terdeteksi.
+        entry.recipients[key] = { magnitude: q.magnitude, tsunami, at: now };
       }
     }
-    // Tandai terkirim hanya bila tidak ada penerima yang gagal total,
-    // agar kegagalan kirim sesaat masih bisa dicoba lagi pada cek berikutnya.
-    const layakTandai = q.magnitude >= 5 && !state.sentQuakes.includes(q.id) && (penerima === 0 || berhasil > 0);
-    if (layakTandai) state.sentQuakes.push(q.id);
+
+    entry.id = q.id;
+    entry.updatedAt = now;
+    if (!(entry.legacy && pending)) {
+      // Baseline hanya maju bila tidak ada penerima legacy yang masih
+      // menunggu; kalau maju, pemicu revisi untuk mereka hilang.
+      entry.magnitude = q.magnitude;
+      entry.tsunami = tsunami;
+      if (!pending) delete entry.legacy;
+    }
+    if ((deliveredAny || !pending) && !state.sentQuakes.includes(q.id)) {
+      state.sentQuakes.push(q.id);
+    }
   }
 
   state.sentQuakes = state.sentQuakes.slice(-200);
   return sent;
 }
 
-// --- Pemeriksa 2: Hujan sangat lebat per kota ---
+// --- Pemeriksa 2: Hujan sangat lebat per lokasi favorit ---
 async function fetchMaxHourlyRain(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation&forecast_days=2&timezone=auto`;
   const controller = new AbortController();
@@ -431,50 +754,53 @@ async function fetchMaxHourlyRain(lat, lon) {
   }
 }
 
-export async function checkHeavyRain(state, send = sendPush) {
-  const subs = await loadSubscribers();
+export async function checkHeavyRain(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
-
-  // Grup per kota unik (hindari fetch berulang)
-  const cities = new Map();
-  for (const s of subs) {
-    const key = `${s.city.name}_${s.city.lat.toFixed(2)}_${s.city.lon.toFixed(2)}`;
-    if (!cities.has(key)) cities.set(key, { city: s.city, subs: [] });
-    cities.get(key).subs.push(s);
-  }
+  const fetchRain = deps.fetchRain || fetchMaxHourlyRain;
 
   const THRESHOLD_MM = 10; // mm/jam
   const COOLDOWN_MS = 6 * 3600 * 1000;
   let sent = 0;
 
-  state.lastRainWarn = state.lastRainWarn || {};
-  for (const [key, group] of cities) {
-    if (isCooldownActive(state.lastRainWarn[key], COOLDOWN_MS)) continue;
+  for (const group of groupSubscribersByLocation(subs).values()) {
+    const perluCek = group.entries.some(
+      ({ sub }) => !cooldownAktif(state.lastRainWarn, group.key, sub, COOLDOWN_MS, now)
+    );
+    if (!perluCek) continue;
 
-    const maxRain = await fetchMaxHourlyRain(group.city.lat, group.city.lon);
+    const maxRain = await fetchRain(group.city.lat, group.city.lon);
     const decision = heavyRainDecision(maxRain, THRESHOLD_MM);
-    if (decision.send) {
-      let berhasil = 0;
-      for (const sub of group.subs) {
-        const ok = await send(sub, {
-          title: `🌧️ Peringatan Hujan Sangat Lebat — ${group.city.name}`,
-          body: `Prakiraan hujan ekstrem hingga ${maxRain} mm/jam dalam 6 jam ke depan. Waspada banjir/longsor, hindari bantaran sungai dan titik rawan. Kenapa Anda menerima ini: ${decision.reason}.`,
-          tag: `hujan-${key}`,
-          url: '/',
-          vibrate: ALARM_VIBRATE,
-          requireInteraction: true,
-          reason: decision.reason,
-          source: 'Open-Meteo'
-        }, 21600);
-        if (ok !== false) { berhasil++; sent++; }
-      }
-      if (berhasil > 0) state.lastRainWarn[key] = Date.now();
-    }
+    if (!decision.send) continue;
+    sent += await kirimPerLokasi(group.entries, {
+      stateMap: state.lastRainWarn,
+      keyKota: group.key,
+      cooldownMs: COOLDOWN_MS,
+      type: 'hujan',
+      ttl: 21600,
+      send,
+      now,
+      recordHistory: deps.recordHistory,
+      buatPayload: (sub, location) => ({
+        title: `🌧️ Peringatan Hujan Sangat Lebat — ${location.name}`,
+        body: `Prakiraan hujan ekstrem hingga ${maxRain} mm/jam dalam 6 jam ke depan. Waspada banjir/longsor, hindari bantaran sungai dan titik rawan. Kenapa Anda menerima ini: ${decision.reason}.`,
+        tag: `hujan-${group.key}`,
+        type: 'hujan',
+        cityName: location.name,
+        url: '/',
+        vibrate: ALARM_VIBRATE,
+        requireInteraction: true,
+        reason: decision.reason,
+        source: 'Open-Meteo'
+      })
+    });
   }
   return sent;
 }
 
-// --- Pemeriksa 3: Bakal hujan di kota warga (prakiraan) ---
+// --- Pemeriksa 3: Bakal hujan di lokasi favorit (prakiraan) ---
 async function fetchRainOutlook(lat, lon) {
   try {
     const res = await fetch(
@@ -500,41 +826,49 @@ async function fetchRainOutlook(lat, lon) {
   return null;
 }
 
-export async function checkRainIncoming(state, send = sendPush) {
-  const subs = await loadSubscribers();
+export async function checkRainIncoming(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
-  const cities = new Map();
-  for (const s of subs) {
-    const key = `${s.city.name}_${s.city.lat.toFixed(2)}_${s.city.lon.toFixed(2)}`;
-    if (!cities.has(key)) cities.set(key, { city: s.city, subs: [] });
-    cities.get(key).subs.push(s);
-  }
-  const COOLDOWN_MS = 4 * 3600 * 1000; // jangan spam lebih dari sekali 4 jam per kota
+  const fetchOutlook = deps.fetchOutlook || fetchRainOutlook;
+  const COOLDOWN_MS = 4 * 3600 * 1000; // jangan spam lebih dari sekali 4 jam per lokasi+penerima
   let sent = 0;
-  for (const [key, group] of cities) {
-    if (isCooldownActive(state.lastRainStart?.[key], COOLDOWN_MS)) continue;
-    const out = await fetchRainOutlook(group.city.lat, group.city.lon);
+
+  for (const group of groupSubscribersByLocation(subs).values()) {
+    const perluCek = group.entries.some(
+      ({ sub }) => !cooldownAktif(state.lastRainStart, group.key, sub, COOLDOWN_MS, now)
+    );
+    if (!perluCek) continue;
+    const out = await fetchOutlook(group.city.lat, group.city.lon);
     if (!out) continue;
-    for (const sub of group.subs) {
-      const ok = await send(sub, {
-        title: `🌧️ Bakal Hujan di ${group.city.name}`,
+    sent += await kirimPerLokasi(group.entries, {
+      stateMap: state.lastRainStart,
+      keyKota: group.key,
+      cooldownMs: COOLDOWN_MS,
+      type: 'hujan',
+      ttl: 14400,
+      send,
+      now,
+      recordHistory: deps.recordHistory,
+      buatPayload: (sub, location) => ({
+        title: `🌧️ Bakal Hujan di ${location.name}`,
         body: `Prakiraan hujan mulai sekitar pukul ${out.jam} ${out.zona} (peluang ${out.prob}%, curah prakiraan ${out.mm} mm/jam). Siapkan payung dan hati-hati jalan licin. Kenapa Anda menerima ini: peluang mencapai ambang ${out.minProb}% atau curah prakiraan mencapai 0,5 mm/jam dalam 12 jam ke depan (sumber Open-Meteo).`,
-        tag: `hujan-mulai-${key}`,
+        tag: `hujan-mulai-${group.key}`,
+        type: 'hujan',
+        cityName: location.name,
         url: '/',
         vibrate: [300, 100, 300],
         requireInteraction: false,
         reason: `Peluang hujan ${out.prob}% mencapai ambang ${out.minProb}% dalam 12 jam ke depan (sumber Open-Meteo)`,
         source: 'Open-Meteo'
-      }, 14400);
-      if (ok !== false) sent++;
-    }
-    state.lastRainStart = state.lastRainStart || {};
-    if (sent > 0) state.lastRainStart[key] = Date.now();
+      })
+    });
   }
   return sent;
 }
 
-// --- Pemeriksa 4: Kualitas udara berubah (segar / tidak sehat) ---
+// --- Pemeriksa 4: Kualitas udara berubah (segar / tidak sehat) per lokasi ---
 async function fetchCityAqi(lat, lon) {
   try {
     const res = await fetch(
@@ -549,64 +883,89 @@ async function fetchCityAqi(lat, lon) {
   } catch { return null; }
 }
 
-export async function checkAir(state, send = sendPush) {
-  const subs = await loadSubscribers();
+export async function checkAir(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
-  const cities = new Map();
-  for (const s of subs) {
-    const key = `${s.city.name}_${s.city.lat.toFixed(2)}_${s.city.lon.toFixed(2)}`;
-    if (!cities.has(key)) cities.set(key, { city: s.city, subs: [] });
-    cities.get(key).subs.push(s);
-  }
+  const fetchAir = deps.fetchAir || fetchCityAqi;
   const COOLDOWN_MS = 6 * 3600 * 1000;
   const batasBuruk = Number.parseInt(String(process.env.PUSH_AIR_BAD || '').trim(), 10) || 60;
   let sent = 0;
-  state.lastAir = state.lastAir || {};
-  for (const [key, group] of cities) {
-    const prev = state.lastAir[key];
-    if (prev && Date.now() - prev.ts < COOLDOWN_MS) continue;
-    const air = await fetchCityAqi(group.city.lat, group.city.lon);
+
+  for (const group of groupSubscribersByLocation(subs).values()) {
+    // State kategori per lokasi+penerima; kunci kota lama dipakai sebagai
+    // nilai awal agar upgrade tidak mengirim ulang kategori yang sama.
+    const prevUntuk = (sub) =>
+      state.lastAir[recipientStateKey(group.key, recipientKey(sub))] || state.lastAir[group.key] || null;
+    const perluCek = group.entries.some(({ sub }) => {
+      const prev = prevUntuk(sub);
+      return !prev || now - prev.ts >= COOLDOWN_MS;
+    });
+    if (!perluCek) continue;
+
+    const air = await fetchAir(group.city.lat, group.city.lon);
     if (!air) continue;
     const burukSekarang = air.aqi >= batasBuruk;
     const segarSekarang = air.label === 'Baik';
     const catBaru = burukSekarang ? 'buruk' : segarSekarang ? 'segar' : 'sedang';
-    if (prev && prev.cat === catBaru) continue; // hanya saat kategori berubah
-    let payload = null;
-    if (burukSekarang) {
-      payload = {
-        title: `😷 Udara Tidak Sehat di ${group.city.name}`,
-        body: `Indeks kualitas udara Eropa (European AQI) ${air.aqi} (${air.label}); skala ini berbeda dari US AQI di aplikasi. Batasi aktivitas di luar ruangan dan gunakan masker bila perlu.`,
-        tag: `udara-buruk-${key}`,
-        reason: `European AQI ${air.aqi} mencapai ambang udara buruk ${batasBuruk} dan kategorinya berubah dari pemeriksaan sebelumnya (sumber Open-Meteo)`,
-        source: 'Open-Meteo'
-      };
-    } else if (segarSekarang) {
-      payload = {
-        title: `🍃 Udara Segar di ${group.city.name}`,
-        body: `Indeks kualitas udara Eropa (European AQI) ${air.aqi} (${air.label}); skala ini berbeda dari US AQI di aplikasi. Waktu yang tepat untuk aktivitas dan olahraga di luar ruangan.`,
-        tag: `udara-segar-${key}`,
-        reason: `Kategori European AQI berubah menjadi Baik (${air.aqi}) dari pemeriksaan sebelumnya (sumber Open-Meteo)`,
-        source: 'Open-Meteo'
-      };
-    }
-    if (payload) {
-      for (const sub of group.subs) {
-        const ok = await send(sub, {
-          ...payload,
-          body: `${payload.body} Kenapa Anda menerima ini: ${payload.reason}.`,
-          url: '/',
-          vibrate: [300, 100, 300],
-          requireInteraction: false
-        }, 10800);
-        if (ok !== false) sent++;
+
+    for (const { sub, location } of group.entries) {
+      const stateKey = recipientStateKey(group.key, recipientKey(sub));
+      const prev = prevUntuk(sub);
+      if (prev && now - prev.ts < COOLDOWN_MS) continue;
+      if (prev && prev.cat === catBaru) {
+        state.lastAir[stateKey] = { cat: catBaru, ts: now };
+        continue;
+      }
+      let payload = null;
+      if (burukSekarang) {
+        payload = {
+          title: `😷 Udara Tidak Sehat di ${location.name}`,
+          body: `Indeks kualitas udara Eropa (European AQI) ${air.aqi} (${air.label}); skala ini berbeda dari US AQI di aplikasi. Batasi aktivitas di luar ruangan dan gunakan masker bila perlu.`,
+          tag: `udara-buruk-${group.key}`,
+          reason: `European AQI ${air.aqi} mencapai ambang udara buruk ${batasBuruk} dan kategorinya berubah dari pemeriksaan sebelumnya (sumber Open-Meteo)`,
+          source: 'Open-Meteo'
+        };
+      } else if (segarSekarang) {
+        payload = {
+          title: `🍃 Udara Segar di ${location.name}`,
+          body: `Indeks kualitas udara Eropa (European AQI) ${air.aqi} (${air.label}); skala ini berbeda dari US AQI di aplikasi. Waktu yang tepat untuk aktivitas dan olahraga di luar ruangan.`,
+          tag: `udara-segar-${group.key}`,
+          reason: `Kategori European AQI berubah menjadi Baik (${air.aqi}) dari pemeriksaan sebelumnya (sumber Open-Meteo)`,
+          source: 'Open-Meteo'
+        };
+      }
+      if (!payload) {
+        state.lastAir[stateKey] = { cat: catBaru, ts: now };
+        continue;
+      }
+      const keputusan = gate(sub, 'udara', false, location, now);
+      if (!keputusan.send) {
+        // Jenis dimatikan = final, catat kategori. Jam tenang = tunda,
+        // kategori lama dipertahankan agar siklus berikutnya mencoba lagi.
+        if (keputusan.blockedBy === 'type') state.lastAir[stateKey] = { cat: catBaru, ts: now };
+        continue;
+      }
+      const ok = await kirimTercatat(sub, {
+        ...payload,
+        body: `${payload.body} Kenapa Anda menerima ini: ${payload.reason}.`,
+        type: 'udara',
+        cityName: location.name,
+        url: '/',
+        vibrate: [300, 100, 300],
+        requireInteraction: false
+      }, 10800, { send, now, recordHistory: deps.recordHistory });
+      if (ok !== false) {
+        sent++;
+        state.lastAir[stateKey] = { cat: catBaru, ts: now };
       }
     }
-    state.lastAir[key] = { cat: catBaru, ts: Date.now() };
   }
   return sent;
 }
 
-// --- Pemeriksa 5: Karhutla dekat kota (NASA FIRMS) ---
+// --- Pemeriksa 5: Karhutla dekat lokasi favorit (NASA FIRMS) ---
 async function fetchFirmsHotspots() {
   const key = process.env.FIRMS_MAP_KEY;
   if (!key) return [];
@@ -636,87 +995,68 @@ async function fetchFirmsHotspots() {
   }
 }
 
-export async function checkWildfires(state, send = sendPush) {
-  if (!process.env.FIRMS_MAP_KEY) return 0;
-  const subs = await loadSubscribers();
+export async function checkWildfires(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
+  const now = deps.now ?? Date.now();
+  if (!deps.hotspots && !process.env.FIRMS_MAP_KEY) return 0;
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
 
-  const hotspots = await fetchFirmsHotspots();
+  const hotspots = deps.hotspots ?? await fetchFirmsHotspots();
   if (hotspots.length === 0) return 0;
 
   const COOLDOWN_MS = 12 * 3600 * 1000;
   let sent = 0;
-  state.lastKarhutlaWarn = state.lastKarhutlaWarn || {};
 
-  // Kelompokkan per kota dulu: cooldown per kota tidak boleh membuat hanya
-  // satu warga sekota yang menerima peringatan.
-  const cities = new Map();
-  for (const sub of subs) {
-    const key = `${sub.city.name}_${sub.city.lat.toFixed(2)}_${sub.city.lon.toFixed(2)}`;
-    if (!cities.has(key)) cities.set(key, { city: sub.city, subs: [] });
-    cities.get(key).subs.push(sub);
-  }
-
-  for (const [key, group] of cities) {
-    if (isCooldownActive(state.lastKarhutlaWarn[key], COOLDOWN_MS)) continue;
+  for (const group of groupSubscribersByLocation(subs).values()) {
+    const perluCek = group.entries.some(
+      ({ sub }) => !cooldownAktif(state.lastKarhutlaWarn, group.key, sub, COOLDOWN_MS, now)
+    );
+    if (!perluCek) continue;
     const near = hotspots.filter(
       (h) => h.conf === 'h' && Number.isFinite(h.lat) && Number.isFinite(h.lon) &&
         haversineKm(group.city.lat, group.city.lon, h.lat, h.lon) <= 50
     );
     const decision = wildfireDecision(near.length);
     if (!decision.send) continue;
-    let berhasil = 0;
-    for (const sub of group.subs) {
-      const ok = await send(sub, {
-        title: `🔥 Titik Api Aktif Dekat ${group.city.name}`,
+    sent += await kirimPerLokasi(group.entries, {
+      stateMap: state.lastKarhutlaWarn,
+      keyKota: group.key,
+      cooldownMs: COOLDOWN_MS,
+      type: 'karhutla',
+      ttl: 21600,
+      send,
+      now,
+      recordHistory: deps.recordHistory,
+      buatPayload: (sub, location) => ({
+        title: `🔥 Titik Api Aktif Dekat ${location.name}`,
         body: `${near.length} titik api satelit (kepercayaan tinggi) terdeteksi dalam radius 50 km. Waspada asap dan kebakaran lahan. Kenapa Anda menerima ini: ${decision.reason}.`,
-        tag: `karhutla-${key}`,
+        tag: `karhutla-${group.key}`,
+        type: 'karhutla',
+        cityName: location.name,
         reason: decision.reason,
         source: 'NASA FIRMS',
         url: '/',
         vibrate: ALARM_VIBRATE,
         requireInteraction: false
-      }, 21600);
-      if (ok !== false) { berhasil++; sent++; }
-    }
-    if (berhasil > 0) state.lastKarhutlaWarn[key] = Date.now();
+      })
+    });
   }
   return sent;
 }
 
 let dailyTimer = null;
 let reportTimer = null;
+let dailyScheduleLogged = false;
 
-// --- Alarm darurat berbunyi berulang otomatis (tanpa pengaturan apa pun di HP) ---
-function alarmRepeatConfig() {
-  const n = Number.parseInt(String(process.env.PUSH_ALARM_REPEAT ?? '').trim(), 10);
-  return {
-    count: Number.isFinite(n) ? n : 4, // 0 = matikan pengulangan
-    sec: Number.parseInt(String(process.env.PUSH_ALARM_REPEAT_SEC ?? '').trim(), 10) || 40,
-  };
-}
-
-function ulangiAlarmDarurat(sub, payload, send = sendPush) {
-  if (!payload.urgent || !payload.tag) return;
-  const { count, sec } = alarmRepeatConfig();
-  if (count <= 0) return;
-  const ttl = payload.tag.startsWith('tsunami-') ? 21600 : 3600;
-  console.log(`[push] Alarm "${payload.tag}" akan dibunyikan ulang ${count}x tiap ${sec} detik`);
-  for (let i = 1; i <= count; i++) {
-    setTimeout(() => {
-      send(sub, { ...payload, renotify: true }, ttl);
-    }, i * sec * 1000);
-  }
-}
-
-// --- Laporan harian GeoSiaga (dikirim setiap hari walau tidak ada bencana) ---
-const DAILY_TZ_OFFSET_MIN = 8 * 60; // WITA = UTC+8
-
+// --- Laporan berkala GeoSiaga (kota utama, zona masing-masing penerima) ---
 function dailyHour() {
-  return Number.parseInt(String(process.env.PUSH_DAILY_HOUR || '').trim(), 10) || 7; // 07:00 WITA default
+  const raw = String(process.env.PUSH_DAILY_HOUR || '').trim();
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 7;
 }
 
-export function buildDailyDigest(sub, info) {
+export function buildDailyDigest(sub, info, now = Date.now(), { tag } = {}) {
   const { city } = sub;
   const bagian = [];
   if (info.weather) {
@@ -729,16 +1069,21 @@ export function buildDailyDigest(sub, info) {
     bagian.push(`Kualitas udara: ${info.udara}`);
   }
   bagian.push(info.hazard ? `⚠️ ${info.hazard}` : 'Tidak ada peringatan aktif yang terdeteksi pemantau GeoSiaga saat laporan dibuat');
+  const local = localTimeForCity(city, now);
   return {
     title: `📋 Laporan Berkala GeoSiaga — ${city.name}`,
     body: `${bagian.join(' • ').replace(/\.$/, '')}. ${info.hazard ? 'Kondisi WASPADA.' : 'Tetap pantau sumber resmi untuk perubahan terbaru.'}`,
-    tag: `laporan-${new Date().toISOString().slice(0, 13)}`,
+    // Tag memuat kota + tanggal lokal penerima: laporan dua kota/zona tidak
+    // saling menimpa di perangkat yang sama.
+    tag: tag || `laporan-${cityKey(city)}-${local.date}`,
+    type: 'laporan',
+    cityName: city.name,
     url: '/',
     vibrate: [200, 100, 200],
     requireInteraction: false,
     daily: true,
     level: 'info',
-    reason: 'Laporan berkala GeoSiaga untuk kota langganan Anda (cuaca & kualitas udara Open-Meteo, gempa BMKG)',
+    reason: `Laporan berkala GeoSiaga untuk kota utama Anda, dijadwalkan pukul ${String(dailyHour()).padStart(2, '0')}:00 ${local.label} (cuaca & kualitas udara Open-Meteo, gempa BMKG)`,
     source: 'Open-Meteo & BMKG'
   };
 }
@@ -766,7 +1111,7 @@ function deskripsiCuaca(code) {
   return 'Cuaca relatif cerah';
 }
 
-async function labelUdara(aqi) {
+function labelUdara(aqi) {
   if (aqi <= 20) return 'Baik';
   if (aqi <= 40) return 'Cukup';
   if (aqi <= 60) return 'Sedang';
@@ -784,33 +1129,103 @@ export async function fetchCityAir(city) {
     if (!res.ok) return null;
     const cur = (await res.json())?.current || {};
     if (cur.european_aqi == null) return null;
-    return `European AQI ${Math.round(cur.european_aqi)} (${await labelUdara(cur.european_aqi)})`;
+    return `European AQI ${Math.round(cur.european_aqi)} (${labelUdara(cur.european_aqi)})`;
   } catch {
     return null;
   }
 }
 
-async function sendDailyDigest() {
-  const subs = await loadSubscribers();
+/** Info laporan dengan cache per kota utama + gempa terakhir sekali ambil. */
+function buatPengambilInfoLaporan() {
+  const cacheKota = new Map();
+  let quakePromise = null;
+  return async (sub) => {
+    const key = cityKey(sub.city);
+    if (!cacheKota.has(key)) {
+      cacheKota.set(key, Promise.all([fetchCityWeather(sub.city), fetchCityAir(sub.city)]));
+    }
+    if (!quakePromise) {
+      quakePromise = fetchFeltQuakes()
+        .then((quakes) => {
+          const q = quakes && quakes[0];
+          return q ? `M${q.magnitude.toFixed(1)} ${q.wilayah} (${q.tanggal})` : null;
+        })
+        .catch(() => null);
+    }
+    const [[weather, udara], quake] = await Promise.all([cacheKota.get(key), quakePromise]);
+    return { weather, quake, udara, hazard: null };
+  };
+}
+
+/**
+ * Laporan harian per penerima: jatuh tempo pukul PUSH_DAILY_HOUR menurut
+ * zona kota utama penerima (WIB/WITA/WIT dari longitude), bukan WITA
+ * global. Dipanggil tiap siklus pemantau; penanda per penerima
+ * state.dailyReports[hash]=tanggal lokal mencegah dobel per hari lokal,
+ * dan state lama lastDailyDigest menjadi lantai anti-dobel (lihat
+ * dailyReportDecision). Jenis laporan dimatikan = final hari itu;
+ * jam tenang menunda sampai jam tenang berakhir di hari lokal yang sama.
+ */
+export async function checkDailyReports(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
+  const fetchInfo = deps.fetchInfo || buatPengambilInfoLaporan();
   let sent = 0;
+
   for (const sub of subs) {
+    const key = recipientKey(sub);
+    const decision = dailyReportDecision(sub, state, { now, hour: dailyHour(), recipientKey: key });
+    if (!decision.due) continue;
+    const keputusan = gate(sub, 'laporan', false, sub.city, now);
+    if (!keputusan.send) {
+      if (keputusan.blockedBy === 'type') state.dailyReports[key] = decision.localDate;
+      continue;
+    }
     try {
-      const [weather, udara] = await Promise.all([fetchCityWeather(sub.city), fetchCityAir(sub.city)]);
-      let quakeInfo = null;
-      try {
-        const quakes = await fetchFeltQuakes();
-        const q = quakes && quakes[0];
-        if (q) quakeInfo = `M${q.magnitude.toFixed(1)} ${q.wilayah} (${q.tanggal})`;
-      } catch { quakeInfo = null; }
-      const payload = buildDailyDigest(sub, { weather, quake: quakeInfo, udara, hazard: null });
-      const ok = await sendPush(sub, payload, 21600);
-      if (ok) sent++;
+      const info = await fetchInfo(sub);
+      const payload = buildDailyDigest(sub, info, now);
+      const ok = await kirimTercatat(sub, payload, 21600, {
+        send, now, recordHistory: deps.recordHistory
+      });
+      if (ok !== false) {
+        sent++;
+        state.dailyReports[key] = decision.localDate;
+      }
     } catch (err) {
       console.error('[push] Laporan harian gagal untuk', sub.city?.name, err.message);
     }
   }
-  console.log(`[push] Laporan harian terkirim ke ${sent} langganan`);
+  if (sent > 0) console.log(`[push] Laporan harian terkirim ke ${sent} langganan`);
+  return sent;
+}
+
+/**
+ * Laporan gabungan untuk mode interval/acak (bukan jadwal harian):
+ * tetap hanya kota utama, tetap menghormati jenis laporan + jam tenang.
+ */
+async function sendDailyDigest(send = sendPush, deps = {}) {
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
+  if (subs.length === 0) return 0;
+  const fetchInfo = deps.fetchInfo || buatPengambilInfoLaporan();
+  const stamp = new Date(now).toISOString().slice(0, 13);
+  let sent = 0;
+  for (const sub of subs) {
+    if (!gate(sub, 'laporan', false, sub.city, now).send) continue;
+    try {
+      const info = await fetchInfo(sub);
+      const payload = buildDailyDigest(sub, info, now, { tag: `laporan-${cityKey(sub.city)}-${stamp}` });
+      const ok = await kirimTercatat(sub, payload, 21600, {
+        send, now, recordHistory: deps.recordHistory
+      });
+      if (ok !== false) sent++;
+    } catch (err) {
+      console.error('[push] Laporan berkala gagal untuk', sub.city?.name, err.message);
+    }
+  }
+  console.log(`[push] Laporan berkala terkirim ke ${sent} langganan`);
   return sent;
 }
 
@@ -823,27 +1238,34 @@ function statusConfig() {
   };
 }
 
-// kirim satu topik spesifik sebagai notifikasi tersendiri
-async function kirimTopik(topik) {
-  const subs = await loadSubscribers();
+// Kirim satu topik status sebagai notifikasi tersendiri (mode acak).
+// Ini laporan berkala kota utama, jadi gerbangnya jenis 'laporan'.
+async function kirimTopik(topik, send = sendPush, deps = {}) {
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
   let sent = 0;
-  const stamp = new Date().toISOString().slice(0, 13); // per jam: notif beda terlihat "baru"
+  const stamp = new Date(now).toISOString().slice(0, 13); // per jam: notif beda terlihat "baru"
   for (const sub of subs) {
+    if (!gate(sub, 'laporan', false, sub.city, now).send) continue;
     let payload = null;
     if (topik === 'cuaca') {
       const w = await fetchCityWeather(sub.city);
       if (w) payload = {
         title: `🌦️ Cuaca Saat Ini — ${sub.city.name}`,
         body: `${w.desc}. Suhu ${w.temp}.`,
-        tag: `cuaca-${stamp}`
+        tag: `cuaca-${cityKey(sub.city)}-${stamp}`,
+        reason: 'Laporan berkala cuaca kota utama Anda (sumber Open-Meteo)',
+        source: 'Open-Meteo'
       };
     } else if (topik === 'udara') {
       const a = await fetchCityAqi(sub.city.lat, sub.city.lon);
       if (a) payload = {
         title: `🍃 Kualitas Udara — ${sub.city.name}`,
         body: `European AQI ${a.aqi} (${a.label}); skala ini berbeda dari US AQI di aplikasi. Sumber Open-Meteo.`,
-        tag: `udara-${stamp}`
+        tag: `udara-${cityKey(sub.city)}-${stamp}`,
+        reason: 'Laporan berkala kualitas udara kota utama Anda (sumber Open-Meteo)',
+        source: 'Open-Meteo'
       };
     } else if (topik === 'gempa') {
       try {
@@ -851,21 +1273,29 @@ async function kirimTopik(topik) {
         if (q) payload = {
           title: `🌎 Gempa Terakhir Terdeteksi`,
           body: `M${q.magnitude.toFixed(1)} — ${q.wilayah} (${q.tanggal}). ${q.potensi || ''}`.trim(),
-          tag: `gempa-status-${stamp}`
+          tag: `gempa-status-${stamp}`,
+          reason: 'Laporan berkala gempa terakhir dari umpan BMKG',
+          source: 'BMKG'
         };
       } catch { payload = null; }
     }
     if (payload) {
-      const ok = await sendPush(sub, {
-        ...payload, url: '/', vibrate: [200, 100, 200], requireInteraction: false
-      }, 10800);
-      if (ok) sent++;
+      const ok = await kirimTercatat(sub, {
+        ...payload,
+        type: 'laporan',
+        cityName: sub.city.name,
+        url: '/',
+        vibrate: [200, 100, 200],
+        requireInteraction: false
+      }, 10800, { send, now, recordHistory: deps.recordHistory });
+      if (ok !== false) sent++;
     }
   }
   return sent;
 }
 
 function jadwalkanStatusAcak() {
+  if (dailyTimer) return;
   // laporan status satu-topik, di waktu acak — bukan jam tetap, bukan gabungan
   const cfg = statusConfig();
   const acak = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
@@ -873,6 +1303,7 @@ function jadwalkanStatusAcak() {
   const tick = async () => {
     const topik = TOPIK[Math.floor(Math.random() * TOPIK.length)];
     await kirimTopik(topik).catch(() => {});
+    await flushPendingHistory().catch(() => {});
     const menit = acak(cfg.min, cfg.max);
     dailyTimer = setTimeout(tick, menit * 60 * 1000);
     console.log(`[push] Notifikasi topik "${topik}" terkirim; berikutnya dalam ${menit} menit`);
@@ -887,6 +1318,7 @@ function jadwalkanStatusAcak() {
     const menit = every || 60;
     const reportTick = async () => {
       await sendDailyDigest().catch(() => {});
+      await flushPendingHistory().catch(() => {});
       reportTimer = setTimeout(reportTick, menit * 60 * 1000);
     };
     reportTimer = setTimeout(reportTick, menit * 60 * 1000);
@@ -894,34 +1326,16 @@ function jadwalkanStatusAcak() {
   }
 }
 
-function jadwalkanLaporanHarian(state) {
-  if (dailyTimer) return; // jadwal harian hanya dibuat sekali
+function jadwalkanLaporanHarian() {
   if (statusConfig().mode === 'random') { jadwalkanStatusAcak(); return; }
-  const now = new Date();
-  const lokal = new Date(now.getTime() + (DAILY_TZ_OFFSET_MIN + now.getTimezoneOffset()) * 60000);
-  const jamHarian = dailyHour();
-  const target = new Date(lokal);
-  target.setHours(jamHarian, 0, 0, 0);
-  if (lokal >= target) target.setDate(target.getDate() + 1);
-  const tglHariIni = lokal.toISOString().slice(0, 10);
-  if (state.lastDailyDigest !== tglHariIni && (jamHarian * 60 - (lokal.getHours() * 60 + lokal.getMinutes())) <= 15) {
-    // sudah lewat jadwal hari ini & belum terkirim -> kirim sekarang
-    state.lastDailyDigest = tglHariIni;
-    sendDailyDigest().catch(() => {});
+  // Mode harian tidak lagi memakai timer WITA global: checkDailyReports
+  // dipanggil tiap siklus pemantau dan menilai zona kota utama tiap
+  // penerima, jadi laporan terkirim dalam satu interval pemantau setelah
+  // jam lokal penerima tercapai (termasuk catch-up setelah restart).
+  if (!dailyScheduleLogged) {
+    dailyScheduleLogged = true;
+    console.log(`[push] Laporan harian dijadwalkan pukul ${String(dailyHour()).padStart(2, '0')}:00 menurut zona kota utama masing-masing penerima (WIB/WITA/WIT)`);
   }
-  let ms = target - lokal;
-  const tick = () => {
-    const st = new Date();
-    const l = new Date(st.getTime() + (DAILY_TZ_OFFSET_MIN + st.getTimezoneOffset()) * 60000);
-    const hari = l.toISOString().slice(0, 10);
-    if (hari !== state.lastDailyDigest) {
-      state.lastDailyDigest = hari;
-      sendDailyDigest().catch(() => {});
-    }
-    dailyTimer = setTimeout(tick, 24 * 3600 * 1000);
-  };
-  dailyTimer = setTimeout(tick, ms);
-  console.log(`[push] Laporan harian dijadwalkan pukul ${String(dailyHour()).padStart(2, '0')}:00 WITA`);
 }
 
 // --- Mode uji alarm (PUSH_TEST_ALARM=1): kirim notifikasi darurat percobaan saat server mulai ---
@@ -941,20 +1355,16 @@ async function kirimUjiAlarm() {
   console.log('[push] CATATAN: PUSH_TEST_ALARM masih 1 — uji akan dikirim ulang tiap server restart. Set 0 setelah selesai menguji.');
 }
 
-
-
 // --- Simulasi peringatan darurat (dijaga kunci, tidak untuk publik) ---
+// Simulasi admin berlabel jelas, melewati preferensi/jam tenang, dan tidak
+// dicatat ke riwayat peringatan nyata.
 export async function pushSimulasiHandler(request) {
   const kunciServer = String(process.env.PUSH_SIM_KEY || '').trim();
   if (!kunciServer) {
-    return new Response(JSON.stringify({ ok: false, pesan: 'Simulasi belum aktif: set PUSH_SIM_KEY di environment' }), {
-      status: 503, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: 'Simulasi belum aktif: set PUSH_SIM_KEY di environment' }, 503);
   }
   if (!isAuthorizedAdmin(request, kunciServer)) {
-    return new Response(JSON.stringify({ ok: false, pesan: 'Kunci simulasi salah' }), {
-      status: 401, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: 'Kunci simulasi salah' }, 401);
   }
 
   let isi = {};
@@ -993,16 +1403,12 @@ export async function pushSimulasiHandler(request) {
 
   const payload = daftar[jenis];
   if (!payload) {
-    return new Response(JSON.stringify({ ok: false, pesan: `Jenis tidak dikenal. Pilihan: ${Object.keys(daftar).join(', ')}` }), {
-      status: 400, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: `Jenis tidak dikenal. Pilihan: ${Object.keys(daftar).join(', ')}` }, 400);
   }
 
   const subs = await loadSubscribers();
   if (subs.length === 0) {
-    return new Response(JSON.stringify({ ok: false, pesan: 'Belum ada langganan' }), {
-      status: 404, headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ ok: false, pesan: 'Belum ada langganan' }, 404);
   }
 
   let terkirim = 0;
@@ -1012,14 +1418,17 @@ export async function pushSimulasiHandler(request) {
     if (payload.urgent) ulangiAlarmDarurat(sub, payload);
   }
   console.log(`[push] Simulasi ${jenis}: terkirim ${terkirim} dari ${subs.length} langganan`);
-  return new Response(JSON.stringify({ ok: true, jenis, terkirim, total: subs.length }), {
-    status: 200, headers: { 'Content-Type': 'application/json' }
-  });
+  return jsonResponse({ ok: true, jenis, terkirim, total: subs.length });
 }
 
 // --- Pemeriksa 6: notifikasi setiap ada perubahan data ---
-// Cuaca, kualitas udara, tingkat gunung api, dan jumlah titik panas dibandingkan
-// dengan rekaman terakhir. Bila berubah, satu ringkasan dikirim per sasaran.
+// Cuaca dan kualitas udara dibandingkan per lokasi favorit; tingkat gunung
+// api dan jumlah titik panas nasional dikirim sekali per endpoint.
+// Pemetaan jenis preferensi: suhu/cuaca/udara-berubah -> 'perubahan',
+// gunung -> 'gunung', titik panas nasional -> 'karhutla'.
+// Perubahan bersifat info: yang dibungkam jam tenang tidak diantrekan,
+// karena snapshot sudah bergerak dan kabar basi tidak layak membangunkan
+// atau menyusul di pagi hari.
 const NAMA_LEVEL_GUNUNG = { 1: 'Normal', 2: 'Waspada', 3: 'Siaga', 4: 'Awas' };
 
 const LABEL_CUACA = {
@@ -1066,14 +1475,20 @@ async function ambilJumlahTitikPanas() {
   } catch { return null; }
 }
 
-export async function checkDataChanges(state, send = sendPush) {
+export async function checkDataChanges(state, send = sendPush, deps = {}) {
+  Object.assign(state, normalizePushState(state));
   if (String(process.env.PUSH_PERUBAHAN || 'on').toLowerCase() === 'off') return 0;
-  const subs = await loadSubscribers();
+  const now = deps.now ?? Date.now();
+  const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
+  const fetchCuaca = deps.fetchCuaca || fetchCuacaTerkini;
+  const fetchAir = deps.fetchAir || fetchCityAqi;
+  const fetchGunung = deps.fetchGunung || ambilStatusGunung;
+  const fetchTitikPanas = deps.fetchTitikPanas || ambilJumlahTitikPanas;
 
   const cooldownMs = (Number.parseInt(String(process.env.PUSH_PERUBAHAN_COOLDOWN_MIN || '').trim(), 10) || 5) * 60000;
   const capHarian = Number.parseInt(String(process.env.PUSH_PERUBAHAN_CAP_HARIAN || '').trim(), 10) || 40;
-  const hariIni = new Date().toISOString().slice(0, 10);
+  const hariIni = new Date(now).toISOString().slice(0, 10);
   if (!state.perubahanHarian || state.perubahanHarian.tanggal !== hariIni) {
     state.perubahanHarian = { tanggal: hariIni, perangkat: {} };
   }
@@ -1084,54 +1499,46 @@ export async function checkDataChanges(state, send = sendPush) {
 
   let sent = 0;
 
-  // Setiap jenis perubahan dikirim sebagai notifikasi tersendiri.
-  const kirim = async (sub, payload, kunci) => {
-    const idPerangkat = String(sub.endpoint).slice(-24);
-    const jumlah = state.perubahanHarian.perangkat[idPerangkat] || 0;
-    if (jumlah >= capHarian) return false;
-    const ok = await send(sub, payload, 3600);
-    if (ok) {
-      state.perubahanHarian.perangkat[idPerangkat] = jumlah + 1;
-      state.perubahan.terakhir[kunci] = Date.now();
-    }
-    return ok;
-  };
-
+  // Setiap jenis perubahan dikirim sebagai notifikasi tersendiri, dengan
+  // gerbang preferensi/jam tenang menurut zona lokasi terkait (kota utama
+  // untuk perubahan nasional).
   const sebar = async (daftar, penerima, kunciDasar) => {
     for (const item of daftar) {
       const kunci = `${kunciDasar}|${item.jenis}`;
-      if (Date.now() - (state.perubahan.terakhir[kunci] || 0) < cooldownMs) continue;
-      for (const sub of penerima) {
+      if (now - (state.perubahan.terakhir[kunci] || 0) < cooldownMs) continue;
+      for (const { sub, location } of penerima) {
+        const idPerangkat = recipientKey(sub);
+        const jumlah = state.perubahanHarian.perangkat[idPerangkat] || 0;
+        if (jumlah >= capHarian) continue;
+        if (!gate(sub, item.tipe, false, location, now).send) continue;
         const alasan = item.alasan || 'Data yang dipantau berubah dari pemeriksaan sebelumnya';
-        const ok = await kirim(sub, {
+        const ok = await kirimTercatat(sub, {
           title: item.judul,
           body: `${item.isi} Kenapa Anda menerima ini: ${alasan}.`,
           tag: `perubahan-${item.jenis}-${kunciDasar}`,
+          type: item.tipe,
+          cityName: location.name,
           url: '/',
           vibrate: [200, 100, 200],
           requireInteraction: false,
           level: 'info',
           reason: alasan,
           source: item.sumber || 'Open-Meteo'
-        }, kunci);
-        if (ok) sent++;
+        }, 3600, { send, now, recordHistory: deps.recordHistory });
+        if (ok !== false) {
+          sent++;
+          state.perubahanHarian.perangkat[idPerangkat] = jumlah + 1;
+          state.perubahan.terakhir[kunci] = now;
+        }
       }
     }
   };
 
-  // --- A. Perubahan per kota: cuaca & kualitas udara ---
-  const kota = new Map();
-  for (const s of subs) {
-    if (!s.city || s.city.lat == null) continue;
-    const key = `${s.city.name}_${Number(s.city.lat).toFixed(2)}_${Number(s.city.lon).toFixed(2)}`;
-    if (!kota.has(key)) kota.set(key, { city: s.city, subs: [] });
-    kota.get(key).subs.push(s);
-  }
-
-  for (const [key, group] of kota) {
-    const cuaca = await fetchCuacaTerkini(group.city.lat, group.city.lon);
-    const udara = await fetchCityAqi(group.city.lat, group.city.lon);
-    const lama = state.perubahan.snapshot[key];
+  // --- A. Perubahan per lokasi favorit: cuaca & kualitas udara ---
+  for (const group of groupSubscribersByLocation(subs).values()) {
+    const cuaca = await fetchCuaca(group.city.lat, group.city.lon);
+    const udara = await fetchAir(group.city.lat, group.city.lon);
+    const lama = state.perubahan.snapshot[group.key];
     const daftar = [];
     const namaKota = group.city.name;
 
@@ -1139,6 +1546,7 @@ export async function checkDataChanges(state, send = sendPush) {
       if (lama.suhu != null && Math.abs(cuaca.suhu - lama.suhu) >= 1) {
         daftar.push({
           jenis: 'suhu',
+          tipe: 'perubahan',
           judul: `🌡️ Suhu ${namaKota} ${cuaca.suhu > lama.suhu ? 'Naik' : 'Turun'}`,
           isi: `Dari ${lama.suhu}°C menjadi ${cuaca.suhu}°C.`,
           alasan: `Suhu berubah ${Math.abs(cuaca.suhu - lama.suhu)}°C (ambang laporan 1°C, sumber Open-Meteo)`,
@@ -1148,6 +1556,7 @@ export async function checkDataChanges(state, send = sendPush) {
       if (lama.kode != null && cuaca.kode !== lama.kode) {
         daftar.push({
           jenis: 'cuaca',
+          tipe: 'perubahan',
           judul: `🌤️ Cuaca ${namaKota} Berubah`,
           isi: `${lama.kondisi} menjadi ${cuaca.kondisi}.`,
           alasan: 'Kondisi cuaca berubah dari pemeriksaan sebelumnya (sumber Open-Meteo)',
@@ -1159,6 +1568,7 @@ export async function checkDataChanges(state, send = sendPush) {
     if (lama && udara && lama.aqiLabel && udara.label !== lama.aqiLabel && !labelBuruk.includes(udara.label)) {
       daftar.push({
         jenis: 'udara',
+        tipe: 'perubahan',
         judul: `🌫️ Kualitas Udara ${namaKota} Berubah`,
         isi: `${lama.aqiLabel} menjadi ${udara.label} (European AQI ${udara.aqi}).`,
         alasan: 'Kategori European AQI berubah dari pemeriksaan sebelumnya (sumber Open-Meteo)',
@@ -1166,20 +1576,24 @@ export async function checkDataChanges(state, send = sendPush) {
       });
     }
 
-    state.perubahan.snapshot[key] = {
+    state.perubahan.snapshot[group.key] = {
       suhu: cuaca ? cuaca.suhu : (lama ? lama.suhu : null),
       kode: cuaca ? cuaca.kode : (lama ? lama.kode : null),
       kondisi: cuaca ? cuaca.kondisi : (lama ? lama.kondisi : null),
       aqi: udara ? udara.aqi : (lama ? lama.aqi : null),
       aqiLabel: udara ? udara.label : (lama ? lama.aqiLabel : null),
-      ts: Date.now()
+      ts: now
     };
 
-    if (daftar.length) await sebar(daftar, group.subs, key);
+    if (daftar.length) await sebar(daftar, group.entries, group.key);
   }
 
   // --- B. Perubahan nasional: tingkat gunung api & jumlah titik panas ---
-  const statusGunung = await ambilStatusGunung();
+  // Sekali per endpoint (bukan per lokasi favorit), zona jam tenang dari
+  // kota utama penerima.
+  const penerimaNasional = subs.map((sub) => ({ sub, location: sub.city }));
+
+  const statusGunung = await fetchGunung();
   if (statusGunung) {
     const lamaG = state.perubahan.gunung;
     if (lamaG) {
@@ -1195,6 +1609,7 @@ export async function checkDataChanges(state, send = sendPush) {
       if (naik.length) {
         daftarGunung.push({
           jenis: 'gunung-naik',
+          tipe: 'gunung',
           judul: `🌋 Status Gunung Api Naik (${naik.length})`,
           isi: `${naik.slice(0, 4).join(' • ')}${naik.length > 4 ? ` • +${naik.length - 4} lainnya` : ''}`,
           alasan: 'Tingkat aktivitas gunung api berubah dari pemeriksaan sebelumnya (sumber PVMBG/MAGMA)',
@@ -1204,29 +1619,31 @@ export async function checkDataChanges(state, send = sendPush) {
       if (turun.length) {
         daftarGunung.push({
           jenis: 'gunung-turun',
+          tipe: 'gunung',
           judul: `🌋 Status Gunung Api Turun (${turun.length})`,
           isi: `${turun.slice(0, 4).join(' • ')}${turun.length > 4 ? ` • +${turun.length - 4} lainnya` : ''}`,
           alasan: 'Tingkat aktivitas gunung api berubah dari pemeriksaan sebelumnya (sumber PVMBG/MAGMA)',
           sumber: 'PVMBG/MAGMA'
         });
       }
-      if (daftarGunung.length) await sebar(daftarGunung, subs, 'nasional');
+      if (daftarGunung.length) await sebar(daftarGunung, penerimaNasional, 'nasional');
     }
     state.perubahan.gunung = statusGunung;
   }
 
-  const jumlahPanas = await ambilJumlahTitikPanas();
+  const jumlahPanas = await fetchTitikPanas();
   if (jumlahPanas != null) {
     const lamaP = state.perubahan.titikPanas;
     if (lamaP != null && Math.abs(jumlahPanas - lamaP) >= 50) {
       const selisih = jumlahPanas - lamaP;
       await sebar([{
         jenis: 'titik-panas',
+        tipe: 'karhutla',
         judul: `🔥 Titik Panas ${selisih > 0 ? 'Bertambah' : 'Berkurang'} ${Math.abs(selisih)}`,
         isi: `Kini ${jumlahPanas} titik panas terpantau satelit di Indonesia.`,
         alasan: `Jumlah titik panas berubah ${Math.abs(selisih)} (ambang laporan 50 titik, sumber NASA FIRMS)`,
         sumber: 'NASA FIRMS'
-      }], subs, 'nasional');
+      }], penerimaNasional, 'nasional');
     }
     state.perubahan.titikPanas = jumlahPanas;
   }
@@ -1261,9 +1678,14 @@ export function startPushWatcher() {
       const n4 = await jalan('bakal-hujan', checkRainIncoming);
       const n5 = await jalan('udara', checkAir);
       const n6 = await jalan('perubahan-data', checkDataChanges);
-      jadwalkanLaporanHarian(state);
-      if (n1 + n2 + n3 + n4 + n5 + n6 > 0) {
-        console.log(`[push] Terkirim: ${n1} gempa, ${n2} hujan lebat, ${n3} karhutla, ${n4} bakal-hujan, ${n5} udara, ${n6} perubahan-data`);
+      jadwalkanLaporanHarian();
+      const n7 = statusConfig().mode === 'random'
+        ? 0
+        : await jalan('laporan-harian', checkDailyReports);
+      // Riwayat ditulis sekali per siklus di bawah mutex (lihat queueHistory).
+      await flushPendingHistory().catch((err) => console.error('[push] Flush riwayat gagal:', err.message));
+      if (n1 + n2 + n3 + n4 + n5 + n6 + n7 > 0) {
+        console.log(`[push] Terkirim: ${n1} gempa, ${n2} hujan lebat, ${n3} karhutla, ${n4} bakal-hujan, ${n5} udara, ${n6} perubahan-data, ${n7} laporan-harian`);
       }
     } catch (err) {
       console.error('[push] Kesalahan pemantauan:', err.message);
@@ -1283,4 +1705,9 @@ export function startPushWatcher() {
 export function stopPushWatcher() {
   if (watcherTimer) clearInterval(watcherTimer);
   watcherTimer = null;
+  if (dailyTimer) clearTimeout(dailyTimer);
+  if (reportTimer) clearTimeout(reportTimer);
+  dailyTimer = null;
+  reportTimer = null;
+  dailyScheduleLogged = false;
 }

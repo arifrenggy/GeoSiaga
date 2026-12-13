@@ -4,6 +4,7 @@ import { INDONESIA_CITIES, REGIONS } from '../../utils/cities';
 import { fetchWeatherData } from '../../services/weather';
 import { fetchAirQualityData } from '../../services/airQuality';
 import { triggerHaptic } from '../../utils/haptics';
+import { useModalA11y } from '../../hooks/useModalA11y.js';
 
 const POPULAR_CITIES = [
   'Jakarta Pusat',
@@ -24,23 +25,15 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
   const [remoteResults, setRemoteResults] = useState([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
   const inputRef = useRef(null);
+  // Escape, focus trap, kunci scroll, dan fokus awal ke kolom pencarian.
+  const modalRef = useModalA11y({ isOpen, onClose, initialFocusRef: inputRef });
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 80);
-    } else {
+    if (!isOpen) {
       setSearchTerm('');
       setSelectedRegion('Semua');
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   const filteredCities = useMemo(() => {
     return INDONESIA_CITIES.filter((city) => {
@@ -132,6 +125,11 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pilih Lokasi Anda"
+        tabIndex={-1}
         className="flat-card animate-fade-in"
         style={{
           width: '100%',
@@ -170,7 +168,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
               onClick={onClose}
               aria-label="Tutup"
               className="flat-btn-secondary"
-              style={{ minHeight: '32px', padding: '4px 8px' }}
+              style={{ minHeight: '44px', minWidth: '44px', padding: '4px 8px' }}
             >
               <X size={16} strokeWidth={2.5} />
             </button>
@@ -182,6 +180,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
             <input
               ref={inputRef}
               type="text"
+              aria-label="Cari kota, kabupaten, desa, atau nama tempat"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari kota, kabupaten, desa, atau nama tempat..."
@@ -200,15 +199,19 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
+                aria-label="Hapus kata kunci pencarian"
                 style={{
                   position: 'absolute',
-                  right: '12px',
+                  right: '4px',
+                  minWidth: '44px',
+                  minHeight: '44px',
                   background: 'none',
                   border: 'none',
                   color: 'var(--text-muted)',
                   cursor: 'pointer',
                   display: 'flex',
-                  alignItems: 'center'
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}
               >
                 <X size={16} strokeWidth={2.5} />

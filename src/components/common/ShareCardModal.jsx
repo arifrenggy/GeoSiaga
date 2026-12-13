@@ -23,10 +23,12 @@ import { combineMeta, describeMeta } from '../../utils/dataMeta.js';
 import { timezoneForLongitude } from '../../utils/timezone.js';
 import { calculateFdrs, getHazeStatus } from '../../utils/karhutla.js';
 import { translations } from '../../utils/i18n.js';
+import { useModalA11y } from '../../hooks/useModalA11y.js';
 
 export function ShareCardModal({ isOpen, onClose, location, airQualityData, weatherData, latestEarthquake, karhutlaData }) {
   const [copied, setCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const modalRef = useModalA11y({ isOpen, onClose });
 
   if (!isOpen) return null;
 
@@ -441,6 +443,11 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Bagikan Kondisi Lingkungan"
+        tabIndex={-1}
         className="flat-card"
         style={{
           width: '100%',
@@ -479,6 +486,8 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
             aria-label="Tutup modal bagikan"
             style={{
               padding: '0.4rem',
+              minWidth: '44px',
+              minHeight: '44px',
               borderRadius: 'var(--radius-sm)',
               border: 'none',
               background: 'var(--bg-muted)',

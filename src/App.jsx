@@ -17,6 +17,16 @@ import { useGeolocation } from './hooks/useGeolocation';
 import { useDarkMode } from './hooks/useDarkMode';
 import { triggerHaptic } from './utils/haptics';
 import { registerDisasterPush } from './utils/push';
+import {
+  isQuietHoursActive,
+  loadFavoriteLocations,
+  loadNotificationPreferences,
+  normalizeFavoriteLocations,
+  normalizeNotificationPreferences,
+  pushRegistrationSignature,
+  saveFavoriteLocations,
+  saveNotificationPreferences
+} from './utils/notificationPrefs.js';
 import { playDisasterAlarm, mulaiAlarm, hentikanAlarm, aktifkanAlarmSetelahInteraksi } from './utils/alarm';
 import { fetchWeatherData } from './services/weather';
 import { fetchAirQualityData } from './services/airQuality';
@@ -64,6 +74,11 @@ const VolcanoListModal = lazy(() =>
 const EmbedWidgetModal = lazy(() =>
   import('./components/common/EmbedWidgetModal').then((m) => ({
     default: m.EmbedWidgetModal
+  }))
+);
+const NotificationSettingsModal = lazy(() =>
+  import('./components/common/NotificationSettingsModal').then((m) => ({
+    default: m.NotificationSettingsModal
   }))
 );
 
@@ -167,6 +182,7 @@ export function App() {
   // Tick untuk re-render setelah status gunung api live termuat
   const [volcanoStatusTick, setVolcanoStatusTick] = useState(0);
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
+  const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
 
   // PWA Prompt
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -174,6 +190,92 @@ export function App() {
 
   // Notification state
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  // Preferensi notifikasi & lokasi favorit: persisten di perangkat ini,
+  // dikirim ke server setiap pendaftaran push.
+  const [notificationPreferences, setNotificationPreferences] = useState(() =>
+    loadNotificationPreferences()
+  );
+  const [favoriteLocations, setFavoriteLocations] = useState(() => loadFavoriteLocations());
+  // Sidik jari pendaftaran push terakhir yang berhasil/berjalan, agar efek
+  // kota/preferensi/favorit tidak mendaftar ulang tanpa perubahan nyata.
+  const lastPushSignatureRef = useRef(null);
+  // Cermin preferensi untuk notifikasi lokal in-app (closure interval lama
+  // tidak boleh membaca preferensi basi).
+  const notificationPreferencesRef = useRef(notificationPreferences);
+  useEffect(() => {
+    notificationPreferencesRef.current = notificationPreferences;
+  }, [notificationPreferences]);
+
+  /**
+   * Daftar/perbarui push dengan kota + favorit + preferensi.
+   * Lewati bila sidik jarinya sama dengan pendaftaran terakhir (kecuali force,
+   * mis. tombol Simpan & Terapkan atau aktivasi notifikasi).
+   */
+  const registerPushWithPreferences = async (city, locations, preferences, { force = false } = {}) => {
+    const signature = pushRegistrationSignature(city, locations, preferences);
+    if (!force && lastPushSignatureRef.current === signature) {
+      return { ok: true, skipped: true };
+    }
+    // Tandai sebelum await supaya efek yang terpicu perubahan state tidak
+    // ikut mendaftar ganda; batalkan tanda bila gagal agar bisa dicoba lagi.
+    lastPushSignatureRef.current = signature;
+    const result = await registerDisasterPush(city, {
+      locations: normalizeFavoriteLocations(locations),
+      preferences: normalizeNotificationPreferences(preferences)
+    }).catch(() => ({ ok: false, reason: 'error' }));
+    if (!result.ok && lastPushSignatureRef.current === signature) {
+      lastPushSignatureRef.current = null;
+    }
+    return result;
+  };
+
+  const handleFavoritesChange = (nextFavorites) => {
+    setFavoriteLocations(saveFavoriteLocations(nextFavorites));
+  };
+
+  const handleSelectFavorite = (favorite) => {
+    selectCity(favorite);
+    setIsNotificationSettingsOpen(false);
+  };
+
+  /**
+   * Simpan preferensi dari modal pengaturan. Bila izin notifikasi sudah
+   * granted, langsung daftarkan ulang push; bila belum, simpan lokal saja
+   * dan jelaskan bahwa notifikasi perlu diaktifkan.
+   */
+  const handleSaveNotificationPreferences = async (nextPreferences) => {
+    const saved = saveNotificationPreferences(nextPreferences);
+    setNotificationPreferences(saved);
+    const permission =
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported';
+    if (permission !== 'granted') {
+      return {
+        ok: true,
+        applied: false,
+        message:
+          'Pengaturan tersimpan di perangkat ini. Aktifkan notifikasi lewat tombol lonceng agar peringatan terkirim sesuai pengaturan ini.'
+      };
+    }
+    setNotificationsEnabled(true);
+    notificationsRef.current = true;
+    const result = await registerPushWithPreferences(location, favoriteLocations, saved, {
+      force: true
+    });
+    return result.ok
+      ? {
+          ok: true,
+          applied: true,
+          message: 'Pengaturan tersimpan dan diterapkan. Peringatan berikutnya mengikuti pilihan Anda.'
+        }
+      : {
+          ok: false,
+          applied: false,
+          message:
+            'Pengaturan tersimpan di perangkat ini, tetapi belum berhasil diterapkan ke server. Periksa koneksi lalu tekan Simpan & Terapkan lagi.'
+        };
+  };
   const lastQuakeIdRef = useRef(null);
   // Online / Offline Status
   const [isOnline, setIsOnline] = useState(() => typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -269,16 +371,23 @@ export function App() {
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
       setNotificationsEnabled(true); notificationsRef.current = true;
-      // Daftar ke server peringatan dini berbasis daerah (kota saat ini)
+      // Daftar ke server peringatan dini: kota saat ini + favorit + preferensi
       const result = location?.name
-        ? await registerDisasterPush(location)
+        ? await registerPushWithPreferences(
+            location,
+            favoriteLocations,
+            notificationPreferences,
+            { force: true }
+          )
         : { ok: false, reason: 'no-city' };
       new Notification('GeoSiaga Aktif', {
         body: result.ok
-          ? `Peringatan dini untuk wilayah ${location.name} aktif. Anda akan menerima notifikasi gempa, hujan ekstrem, dan karhutla di sekitar daerah Anda.`
-          : 'Notifikasi aktif di aplikasi. Pilih kota Anda agar peringatan dini berbasis daerah bisa berjalan.',
+          ? `Peringatan dini untuk wilayah ${location.name} aktif, mengikuti pengaturan notifikasi Anda.`
+          : 'Notifikasi aktif di aplikasi, tetapi pendaftaran peringatan berbasis daerah belum berhasil. Periksa koneksi lalu coba lagi.',
         icon: '/leaf.svg'
       });
+    } else if (perm === 'denied') {
+      alert('Notifikasi diblokir untuk situs ini. Izinkan notifikasi lewat pengaturan browser, lalu coba lagi.');
     }
   };
 
@@ -293,10 +402,13 @@ export function App() {
         const isNew = lastQuakeIdRef.current !== null && lastQuakeIdRef.current !== quake.dateTime;
         lastQuakeIdRef.current = quake.dateTime;
         setLatestEarthquake(quake);
-        // Alarm in-app: gempa baru M>=5.0 saat aplikasi terbuka
+        // Alarm in-app: gempa baru M>=5.0 saat aplikasi terbuka.
+        // Gempa darurat menembus jam tenang, tetapi tetap tunduk pada
+        // toggle jenis gempa yang dimatikan pengguna.
         if (
           isNew &&
           quake.magnitude >= 5 &&
+          notificationPreferencesRef.current.types.gempa &&
           notificationsRef.current &&
           'Notification' in window &&
           Notification.permission === 'granted'
@@ -367,7 +479,12 @@ export function App() {
       setKarhutlaData(karhutla);
 
       if (notificationsRef.current && 'Notification' in window && Notification.permission === 'granted') {
-        if (aqi?.current?.aqi > 150) {
+        // Non-darurat: tunduk pada toggle kualitas udara dan jam tenang.
+        if (
+          aqi?.current?.aqi > 150 &&
+          notificationPreferencesRef.current.types.udara &&
+          !isQuietHoursActive(notificationPreferencesRef.current)
+        ) {
           new Notification('Peringatan Polusi Udara', {
             body: `AQI di ${location.name} mencapai ${aqi.current.aqi} (Tidak Sehat).`,
             icon: '/leaf.svg'
@@ -404,12 +521,26 @@ export function App() {
     loadData();
   }, [location?.lat, location?.lon]);
 
-  // Saat kota berganti, perbarui langganan push ke daerah baru
+  // Saat kota, lokasi favorit, atau preferensi berubah, perbarui langganan
+  // push. Sidik jari di registerPushWithPreferences mencegah daftar berulang
+  // bila tidak ada perubahan nyata (mis. render ulang / aktivasi ganda).
   useEffect(() => {
     if (notificationsEnabled && location?.name && typeof location.lat === 'number') {
-      registerDisasterPush(location).catch(() => {});
+      registerPushWithPreferences(location, favoriteLocations, notificationPreferences).catch(
+        () => {}
+      );
     }
-  }, [notificationsEnabled, location?.lat, location?.lon, location?.name]);
+    // registerPushWithPreferences membaca nilai terbaru lewat argumen di atas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    notificationsEnabled,
+    location?.lat,
+    location?.lon,
+    location?.name,
+    location?.province,
+    favoriteLocations,
+    notificationPreferences
+  ]);
 
   // Touch Pull-to-Refresh on Mobile
   const [touchStart, setTouchStart] = useState(0);
@@ -526,6 +657,7 @@ export function App() {
         sourceSummary={sourceSummary}
         notificationsEnabled={notificationsEnabled}
         onRequestNotification={handleRequestNotification}
+        onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
         onOpenShare={() => setIsShareOpen(true)}
         onOpenEmergency={() => setIsEmergencyOpen(true)}
         onOpenWidget={() => setIsWidgetOpen(true)}
@@ -539,6 +671,23 @@ export function App() {
             onClose={() => setIsSearchOpen(false)}
             onSelectCity={selectCity}
             currentCity={location}
+          />
+        </Suspense>
+      )}
+
+      {/* Lazy Loaded Notification Settings Modal */}
+      {isNotificationSettingsOpen && (
+        <Suspense fallback={null}>
+          <NotificationSettingsModal
+            isOpen={isNotificationSettingsOpen}
+            onClose={() => setIsNotificationSettingsOpen(false)}
+            location={location}
+            preferences={notificationPreferences}
+            favorites={favoriteLocations}
+            notificationsEnabled={notificationsEnabled}
+            onFavoritesChange={handleFavoritesChange}
+            onSelectFavorite={handleSelectFavorite}
+            onSave={handleSaveNotificationPreferences}
           />
         </Suspense>
       )}

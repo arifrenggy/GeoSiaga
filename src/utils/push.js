@@ -2,7 +2,22 @@
  * Pendaftaran Web Push GeoSiaga — notifikasi peringatan dini berbasis daerah.
  * Dipanggil setelah warga mengizinkan notifikasi; kirim juga kota warga
  * supaya server hanya menyiram peringatan yang relevan dengan daerahnya.
+ *
+ * Kontrak server:
+ * - POST /api/push/subscribe { subscription, city, locations (maks 5), preferences }
+ * - POST /api/push/history { endpoint } -> { ok, history: [...] }
  */
+
+import {
+  normalizeFavoriteLocations,
+  normalizeNotificationPreferences
+} from './notificationPrefs.js';
+
+function timeoutSignal(ms = 8000) {
+  return typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
 
 export function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -29,9 +44,7 @@ export function isSameApplicationServerKey(subscription, publicKey) {
 
 async function getServerPublicKey() {
   try {
-    const res = await fetch('/api/push/public-key', {
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
-    });
+    const res = await fetch('/api/push/public-key', { signal: timeoutSignal() });
     if (!res.ok) return null;
     const data = await res.json();
     return data.publicKey || null;
@@ -42,10 +55,13 @@ async function getServerPublicKey() {
 
 /**
  * Mendaftarkan perangkat ini ke server peringatan dini.
- * @param {Object} city { name, province, lat, lon }
+ * @param {Object} city { name, province, lat, lon } lokasi saat ini
+ * @param {Object} [options]
+ * @param {Array} [options.locations] lokasi favorit (maks 5) selain kota saat ini
+ * @param {Object} [options.preferences] { types, quietHours } — lihat notificationPrefs.js
  * @returns {Promise<{ok: boolean, reason?: string}>}
  */
-export async function registerDisasterPush(city) {
+export async function registerDisasterPush(city, options = {}) {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
     return { ok: false, reason: 'unsupported' };
   }
@@ -77,14 +93,24 @@ export async function registerDisasterPush(city) {
       });
     }
 
+    const payload = {
+      subscription: sub.toJSON(),
+      city: { name: city.name, province: city.province || '', lat: city.lat, lon: city.lon }
+    };
+    // Hanya sertakan bila pemanggil memberikannya, agar pemanggil lama tetap
+    // mengirim bentuk lama persis; nilai selalu dinormalisasi ke kontrak.
+    if (options && options.locations !== undefined) {
+      payload.locations = normalizeFavoriteLocations(options.locations);
+    }
+    if (options && options.preferences !== undefined) {
+      payload.preferences = normalizeNotificationPreferences(options.preferences);
+    }
+
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subscription: sub.toJSON(),
-        city: { name: city.name, province: city.province || '', lat: city.lat, lon: city.lon }
-      }),
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
+      body: JSON.stringify(payload),
+      signal: timeoutSignal()
     });
     if (!res.ok) return { ok: false, reason: 'server-error' };
     return { ok: true };
@@ -109,5 +135,69 @@ export async function unregisterDisasterPush() {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Endpoint push perangkat ini, atau null bila belum terdaftar/tidak didukung.
+ * Memakai getRegistration (bukan serviceWorker.ready) agar tidak menggantung
+ * bila service worker belum terdaftar.
+ */
+export async function getPushEndpoint() {
+  try {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return null;
+    }
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.pushManager) return null;
+    const sub = await registration.pushManager.getSubscription();
+    return sub?.endpoint || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Bersihkan riwayat dari server: hanya field kontrak, sebagai teks. */
+export function normalizeAlertHistory(input) {
+  if (!Array.isArray(input)) return [];
+  const text = (value) => (typeof value === 'string' ? value : value == null ? '' : String(value));
+  return input
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => ({
+      id: item.id == null ? null : text(item.id),
+      type: text(item.type),
+      title: text(item.title),
+      body: text(item.body),
+      city: text(item.city),
+      source: text(item.source),
+      reason: text(item.reason),
+      createdAt: text(item.createdAt)
+    }));
+}
+
+/**
+ * Riwayat peringatan yang pernah dikirim ke perangkat ini.
+ * @param {string} [endpoint] bila kosong, diambil dari subscription perangkat ini
+ * @returns {Promise<{ok: boolean, reason?: string, history: Array}>}
+ *   reason: 'no-subscription' | 'server-error' | 'network'
+ */
+export async function fetchAlertHistory(endpoint) {
+  const target = endpoint || (await getPushEndpoint());
+  if (!target) return { ok: false, reason: 'no-subscription', history: [] };
+  try {
+    const res = await fetch('/api/push/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: target }),
+      signal: timeoutSignal()
+    });
+    if (!res.ok) return { ok: false, reason: 'server-error', status: res.status, history: [] };
+    const data = await res.json().catch(() => null);
+    if (!data || data.ok !== true || !Array.isArray(data.history)) {
+      return { ok: false, reason: 'server-error', status: res.status, history: [] };
+    }
+    return { ok: true, history: normalizeAlertHistory(data.history) };
+  } catch {
+    return { ok: false, reason: 'network', history: [] };
   }
 }

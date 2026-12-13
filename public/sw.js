@@ -1,34 +1,79 @@
-const CACHE_NAME = 'geosiaga-v113-kepercayaan-data';
+// Versi cache dan daftar precache di bawah disuntikkan plugin Vite saat
+// build (lihat vite.config.js + src/utils/precacheManifest.js). Di dev /
+// sebelum build, penandanya tetap ada dan SW memakai fallback shell saja.
+// Naikkan awalan v114 bila strategi cache berubah secara manual.
+const CACHE_VERSION = '__GEOSIAGA_CACHE_VERSION__';
+const CACHE_NAME = CACHE_VERSION.startsWith('__')
+  ? 'geosiaga-v114-dev'
+  : `geosiaga-v114-${CACHE_VERSION}`;
 const TILE_CACHE = 'geosiaga-tiles-v1';
 const TILE_CACHE_MAX = 300;
+// Aset hasil build (JS/CSS hash, termasuk chunk panduan darurat) agar
+// aplikasi + kontak darurat bisa dibuka offline setelah kunjungan pertama.
+// Daftar ini tidak pernah berisi respons API, jadi data lama tidak tersaji
+// seolah segar (handler fetch API tetap network-only).
+const PRECACHE_URLS = /*__GEOSIAGA_PRECACHE_URLS__*/[];
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/leaf.svg',
-  '/manifest.webmanifest'
+  '/favicon.svg',
+  '/manifest.webmanifest',
+  '/widget.json'
 ];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const urls = [...new Set([...STATIC_ASSETS, ...PRECACHE_URLS])];
+      // Toleran: satu aset gagal (jaringan putus sesaat, 404 sesaat saat
+      // deploy) tidak boleh menggagalkan seluruh install. Aset yang gagal
+      // akan diambil lewat handler fetch saat online berikutnya.
+      const results = await Promise.allSettled(
+        urls.map((url) => cache.add(new Request(url, { cache: 'reload' })))
+      );
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      if (failed > 0) {
+        console.log(`[SW] Precache: ${urls.length - failed}/${urls.length} aset tersimpan, ${failed} gagal (akan dicoba lagi saat online).`);
+      }
+      await self.skipWaiting();
+    })()
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
+    (async () => {
+      // Hapus cache versi lama (termasuk aset hash lama di dalamnya).
+      const keys = await caches.keys();
+      await Promise.all(
         keys.map((k) => {
           if (k !== CACHE_NAME && k !== TILE_CACHE) {
             console.log('[SW] Cleared old cache:', k);
             return caches.delete(k);
           }
+          return undefined;
         })
-      )
-    )
+      );
+      // Bersihkan juga aset hash lama yang mungkin tertinggal di cache
+      // aktif (mis. tersimpan runtime sebelum versi ini), supaya tidak
+      // menumpuk dan tidak tersaji lagi.
+      const keep = new Set([...STATIC_ASSETS, ...PRECACHE_URLS]);
+      const cache = await caches.open(CACHE_NAME);
+      const requests = await cache.keys();
+      await Promise.all(
+        requests.map((request) => {
+          const { pathname } = new URL(request.url);
+          if (pathname.startsWith('/assets/') && !keep.has(pathname)) {
+            return cache.delete(request);
+          }
+          return undefined;
+        })
+      );
+      await self.clients.claim();
+    })()
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -50,7 +95,26 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cached = await caches.match(event.request);
           if (cached) return cached;
-          return caches.match('/index.html');
+          const shell = await caches.match('/index.html');
+          if (shell) return shell;
+          // Shell belum sempat ter-precache (mis. kunjungan pertama langsung
+          // offline): tampilkan kontak darurat dasar, bukan halaman error
+          // peramban. Halaman ini tidak di-cache sebagai index.
+          return new Response(
+            '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
+              '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+              '<title>GeoSiaga — Offline</title></head><body style="font-family:system-ui,sans-serif;padding:1.5rem;line-height:1.6">' +
+              '<h1>Anda sedang offline</h1>' +
+              '<p>Aplikasi GeoSiaga belum tersimpan di perangkat ini. Untuk keadaan darurat, hubungi:</p>' +
+              '<ul><li><a href="tel:112">112</a> — Panggilan Darurat Nasional</li>' +
+              '<li><a href="tel:115">115</a> — BASARNAS</li>' +
+              '<li><a href="tel:119">119</a> — Ambulans &amp; Kemenkes</li>' +
+              '<li><a href="tel:113">113</a> — Pemadam Kebakaran</li>' +
+              '<li><a href="tel:110">110</a> — Kepolisian RI</li></ul>' +
+              '<p>Buka GeoSiaga sekali saat online agar panduan darurat tersimpan dan bisa dibuka offline.</p>' +
+              '</body></html>',
+            { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
         })
     );
     return;

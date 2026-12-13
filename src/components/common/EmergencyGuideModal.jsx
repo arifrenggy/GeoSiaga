@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldAlert, PhoneCall, Wind, Waves, X, Activity, AlertTriangle } from 'lucide-react';
+import { useModalA11y } from '../../hooks/useModalA11y.js';
 
 const EMERGENCY_CONTACTS = [
   {
@@ -48,6 +49,7 @@ const EMERGENCY_CONTACTS = [
 
 export function EmergencyGuideModal({ isOpen, onClose }) {
   const [activeTab, setActiveTab] = useState('kontak');
+  const modalRef = useModalA11y({ isOpen, onClose });
 
   if (!isOpen) return null;
 
@@ -69,6 +71,11 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Tanggap Bencana dan Kontak Darurat"
+        tabIndex={-1}
         className="flat-card"
         style={{
           width: '100%',
@@ -124,7 +131,7 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
             onClick={onClose}
             aria-label="Tutup"
             className="flat-btn-secondary"
-            style={{ minHeight: '32px', minWidth: '32px', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+            style={{ minHeight: '44px', minWidth: '44px', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
           >
             <X size={18} strokeWidth={2.5} />
           </button>

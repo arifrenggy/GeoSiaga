@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, Moon, MapPin, RefreshCw, Compass, Bell, BellRing, Search, Calendar, Share2, ShieldAlert } from 'lucide-react';
+import { Sun, Moon, MapPin, RefreshCw, Compass, Bell, BellRing, Search, Calendar, Share2, ShieldAlert, Settings } from 'lucide-react';
 import { formatFullCurrentDate } from '../../utils/format';
 import { timezoneForLongitude } from '../../utils/timezone.js';
 import { i18n } from '../../utils/i18n';
@@ -15,6 +15,7 @@ export function Header({
   sourceSummary,
   notificationsEnabled,
   onRequestNotification,
+  onOpenNotificationSettings,
   onOpenShare,
   onOpenEmergency
 }) {
@@ -221,6 +222,30 @@ export function Header({
             }}
           >
             {notificationsEnabled ? <BellRing size={16} strokeWidth={2.5} /> : <Bell size={16} strokeWidth={2.2} />}
+          </button>
+
+          {/* Pengaturan Notifikasi: jenis, jam tenang, favorit, riwayat */}
+          <button
+            onClick={onOpenNotificationSettings}
+            aria-label="Pengaturan notifikasi"
+            title="Pengaturan notifikasi"
+            style={{
+              height: '36px',
+              padding: '0 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--color-secondary)',
+              backgroundColor: 'var(--color-secondary-bg)',
+              color: 'var(--color-secondary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '0.75rem',
+              fontWeight: '800'
+            }}
+          >
+            <Settings size={15} strokeWidth={2.5} />
+            <span>Atur</span>
           </button>
 
           {/* Refresh */}

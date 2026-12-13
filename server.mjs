@@ -23,6 +23,7 @@ import volcanoesHandler from './api/volcanoes.js';
 import widgetHandler from './api/widget.js';
 import badgeHandler from './api/badge.js';
 import {
+  pushHistoryHandler,
   pushPublicKeyHandler,
   pushSimulasiHandler,
   pushStatusHandler,
@@ -31,6 +32,7 @@ import {
   pushUnsubscribeHandler,
   startPushWatcher
 } from './server/push.mjs';
+import { clientIpFromHeaders, createRateLimiters } from './server/rateLimit.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const DIST_DIR = resolve(__dirname, 'dist');
@@ -64,6 +66,7 @@ const API_ROUTES = {
   '/api/push/public-key': pushPublicKeyHandler,
   '/api/push/subscribe': pushSubscribeHandler,
   '/api/push/unsubscribe': pushUnsubscribeHandler,
+  '/api/push/history': pushHistoryHandler,
   '/api/push/test': pushTestHandler,
   '/api/push/status': pushStatusHandler,
   '/api/push/simulasi': pushSimulasiHandler
@@ -157,7 +160,19 @@ function readBody(req) {
   });
 }
 
-async function handleApi(handler, req, res) {
+// Rate-limit per IP untuk endpoint publik (kelas di server/rateLimit.mjs).
+// Di belakang proxy Railway, x-forwarded-for dipercaya secara default;
+// set TRUST_PROXY=0 bila server diakses langsung tanpa proxy tepercaya.
+const rateLimiters = createRateLimiters();
+
+function checkRateLimit(pathname, req) {
+  const ip = clientIpFromHeaders(req.headers, req.socket?.remoteAddress, {
+    trustProxy: String(process.env.TRUST_PROXY || '').trim() !== '0'
+  });
+  return rateLimiters.check(pathname, ip);
+}
+
+async function handleApi(handler, req, res, rateHeaders = {}) {
   // Bangun Web Request standar dari IncomingMessage Node (termasuk body POST)
   const rawBody = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readBody(req) : undefined;
   if (rawBody === null) {
@@ -173,7 +188,7 @@ async function handleApi(handler, req, res) {
 
   const response = await handler(request);
   const body = Buffer.from(await response.arrayBuffer());
-  const headers = { ...SECURITY_HEADERS };
+  const headers = { ...SECURITY_HEADERS, ...rateHeaders };
   response.headers.forEach((value, key) => { headers[key] = value; });
   res.writeHead(response.status, headers);
   res.end(body);
@@ -183,15 +198,43 @@ const server = http.createServer(async (req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, `http://localhost:${PORT}`).pathname);
 
   try {
-    // 1. API function
+    // 1. API function (dengan rate-limit per IP; file statis tidak dibatasi)
     const handler = API_ROUTES[pathname];
     if (handler) {
-      await handleApi(handler, req, res);
+      const rate = checkRateLimit(pathname, req);
+      const rateHeaders = rate.limit === null ? {} : {
+        'X-RateLimit-Limit': String(rate.limit),
+        'X-RateLimit-Remaining': String(rate.remaining)
+      };
+      if (!rate.allowed) {
+        res.writeHead(429, {
+          ...SECURITY_HEADERS,
+          ...rateHeaders,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Retry-After': String(rate.retryAfterSec)
+        });
+        res.end(JSON.stringify({
+          error: 'Terlalu banyak permintaan. Coba lagi nanti.',
+          retryAfter: rate.retryAfterSec
+        }));
+        return;
+      }
+      await handleApi(handler, req, res, rateHeaders);
       return;
     }
 
     // 2. API lain (og.jsx) tidak tersedia di server mandiri
     if (pathname.startsWith('/api/')) {
+      const rate = checkRateLimit(pathname, req);
+      if (!rate.allowed) {
+        res.writeHead(429, {
+          ...SECURITY_HEADERS,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Retry-After': String(rate.retryAfterSec)
+        });
+        res.end(JSON.stringify({ error: 'Terlalu banyak permintaan. Coba lagi nanti.', retryAfter: rate.retryAfterSec }));
+        return;
+      }
       res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: `Endpoint ${pathname} tidak tersedia di server mandiri (khusus Vercel).` }));
       return;

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Flame, X, Search, MapPin } from 'lucide-react';
 import { getNearbyVolcanoes } from '../../services/volcano';
+import { useModalA11y } from '../../hooks/useModalA11y.js';
 
 const REGIONS = ['Semua', 'Jawa', 'Sumatera', 'Bali & Nusa Tenggara', 'Sulawesi', 'Maluku'];
 const STATUS_FILTERS = [
@@ -14,6 +15,7 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('Semua');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const modalRef = useModalA11y({ isOpen, onClose });
 
   const { allVolcanoes } = useMemo(() => {
     return getNearbyVolcanoes(userLocation?.lat, userLocation?.lon);
@@ -39,6 +41,11 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
   return (
     <div className="modal-overlay animate-fade-in" onClick={onClose}>
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pemantauan Gunung Api Indonesia"
+        tabIndex={-1}
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -86,7 +93,7 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
             onClick={onClose}
             aria-label="Tutup"
             className="flat-btn-secondary"
-            style={{ minHeight: '32px', padding: '4px 8px' }}
+            style={{ minHeight: '44px', minWidth: '44px', padding: '4px 8px' }}
           >
             <X size={16} strokeWidth={2.5} />
           </button>
@@ -104,6 +111,7 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
             <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px' }} />
             <input
               type="text"
+              aria-label="Cari nama gunung api atau provinsi"
               placeholder="Cari nama gunung api atau provinsi..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

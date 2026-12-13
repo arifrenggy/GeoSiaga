@@ -1,18 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Copy, Check, Globe, Code2, Leaf } from 'lucide-react';
 import { getAqiInfo } from '../../utils/aqi';
+import { useModalA11y } from '../../hooks/useModalA11y.js';
 
 export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, weatherData }) {
   const [copiedType, setCopiedType] = useState(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const modalRef = useModalA11y({ isOpen, onClose });
 
   if (!isOpen) return null;
 
@@ -37,8 +31,13 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
   };
 
   return (
-    <div className="modal-overlay animate-fade-in" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="modal-overlay animate-fade-in" onClick={onClose}>
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pasang Widget Web GeoSiaga"
+        tabIndex={-1}
         className="modal-content animate-scale-up"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -69,7 +68,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="flat-btn-secondary" style={{ padding: '6px' }} aria-label="Tutup Modal">
+          <button onClick={onClose} className="flat-btn-secondary" style={{ padding: '6px', minWidth: '44px', minHeight: '44px' }} aria-label="Tutup Modal">
             <X size={18} />
           </button>
         </div>

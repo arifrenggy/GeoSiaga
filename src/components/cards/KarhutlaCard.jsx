@@ -1,6 +1,7 @@
 import React from 'react';
 import { Flame, Compass, ChevronRight, AlertTriangle, ShieldCheck, Wind } from 'lucide-react';
 import { getHazeStatus } from '../../utils/karhutla.js';
+import { firmsDetectionText } from '../../utils/firmsAge.js';
 import { translations } from '../../utils/i18n.js';
 import { DataSourceBadge } from '../common/DataSourceBadge.jsx';
 
@@ -194,7 +195,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
                 {nearest.locationLabel}
               </strong>
               <span style={{ fontSize: '0.775rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600', marginTop: '0.1rem' }}>
-                {nearest.satellite} · {nearest.acqDate} {String(nearest.acqTime).padStart(4, '0').slice(0, 2)}:{String(nearest.acqTime).padStart(4, '0').slice(2)} UTC · Confidence {nearest.confidence}
+                {nearest.satellite} · {firmsDetectionText(nearest)} · Confidence {nearest.confidence}
               </span>
               <div style={{ marginTop: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Compass size={16} color="var(--color-primary)" />

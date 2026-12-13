@@ -12,13 +12,18 @@
   --bg-card-hover: #f9fafb;
 
   --text-main: #111827;
-  --text-muted: #6b7280;
-  --text-subtle: #9ca3af;
+  /* Kontras AA (>=4.5:1) di atas putih maupun --bg-muted:
+     muted #4b5563 = 7.6/6.9:1, subtle #5b6472 = 6.0/5.4:1.
+     Nilai lama (#6b7280/#9ca3af) hanya 4.4/2.3:1 di atas --bg-muted. */
+  --text-muted: #4b5563;
+  --text-subtle: #5b6472;
   --text-inverse: #ffffff;
 
   /* Vibrant Flat Action Accents */
-  --color-primary: #3b82f6;      /* Blue 500 */
-  --color-primary-hover: #2563eb;/* Blue 600 */
+  /* #2563eb: teks putih di atasnya 5.2:1 dan sebagai teks di putih 5.2:1
+     (Blue 500 lama hanya 3.7:1 untuk keduanya). */
+  --color-primary: #2563eb;      /* Blue 600 */
+  --color-primary-hover: #1d4ed8;/* Blue 700 */
   --color-primary-bg: #eff6ff;   /* Blue 50 */
 
   --color-secondary: #10b981;    /* Emerald 500 */
@@ -59,8 +64,11 @@
   --bg-card-hover: #334155;
 
   --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-subtle: #64748b;
+  /* Kontras AA di atas --bg-card (#1e293b) maupun --bg-subtle (#334155):
+     muted #b8c6da = 8.5/6.0:1, subtle #a3b3c7 = 6.9/4.9:1.
+     Nilai lama (#94a3b8/#64748b) hanya 4.0/2.2:1 di atas --bg-subtle. */
+  --text-muted: #b8c6da;
+  --text-subtle: #a3b3c7;
   --text-inverse: #0f172a;
 
   --color-primary: #3b82f6;
@@ -355,7 +363,8 @@ button, input, select, a {
   
   .flat-btn-primary,
   .flat-btn-secondary {
-    min-height: 42px;
+    /* Target sentuh minimum 44px, termasuk di layar kecil. */
+    min-height: 44px;
   }
 }
 
@@ -409,5 +418,75 @@ button, input, select, a {
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================
+   AKSESIBILITAS: animasi, fokus, target sentuh
+   ========================================== */
+
+/* Kelas/keyframes yang dirujuk komponen modal (sebelumnya belum terdefinisi,
+   sehingga animasi modal tidak pernah berjalan). */
+.animate-fade-in {
+  animation: modalFadeIn 150ms ease-out;
+}
+
+.animate-scale-up {
+  animation: modalScaleIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Di mode gelap, latar tombol utama diperdalam agar teks putihnya
+   mencapai kontras AA (putih di atas #2563eb = 5.2:1). */
+[data-theme="dark"] .flat-btn-primary {
+  background-color: #2563eb;
+}
+
+[data-theme="dark"] .flat-btn-primary:hover {
+  background-color: #1d4ed8;
+}
+
+/* Isian teks di dalam modal: target sentuh 44px dan huruf >=16px agar
+   iOS tidak memperbesar halaman saat kolom difokuskan. */
+[role="dialog"] input[type="text"],
+[role="dialog"] input[type="search"],
+[role="dialog"] select,
+[role="dialog"] textarea {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+/* Hormati preferensi gerak berkurang: matikan animasi/transisi (termasuk
+   yang ditulis inline di komponen) dan efek membesar saat hover. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .flat-card:hover,
+  .flat-btn-primary:hover,
+  .flat-btn-secondary:hover,
+  .forecast-item:hover {
+    transform: none;
   }
 }

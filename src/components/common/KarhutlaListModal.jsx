@@ -1,6 +1,8 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Flame, X, Search, Satellite, Thermometer, Zap, MapPin } from 'lucide-react';
 import { calculateDistance } from '../../utils/geo';
+import { useModalA11y } from '../../hooks/useModalA11y.js';
+import { firmsDetectionText } from '../../utils/firmsAge.js';
 
 const REGIONS = ['Semua', 'Sumatera', 'Kalimantan', 'Bali & Nusa Tenggara', 'Maluku & Papua'];
 const CONFIDENCE_FILTERS = [
@@ -14,14 +16,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
   const [selectedRegion, setSelectedRegion] = useState('Semua');
   const [confidenceFilter, setConfidenceFilter] = useState('ALL');
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const modalRef = useModalA11y({ isOpen, onClose });
 
   if (!isOpen) return null;
 
@@ -49,8 +44,13 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
   }, [hotspotsWithDistance, searchTerm, selectedRegion, confidenceFilter]);
 
   return (
-    <div className="modal-overlay animate-fade-in" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="modal-overlay animate-fade-in" onClick={onClose}>
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Daftar Titik Panas dan Pantauan Karhutla"
+        tabIndex={-1}
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -96,7 +96,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
           <button
             onClick={onClose}
             className="flat-btn-secondary"
-            style={{ width: '32px', height: '32px', padding: 0 }}
+            style={{ width: '44px', height: '44px', minWidth: '44px', minHeight: '44px', padding: 0 }}
             aria-label="Tutup"
           >
             <X size={16} />
@@ -117,6 +117,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
             <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
             <input
               type="text"
+              aria-label="Cari titik panas berdasarkan kabupaten, provinsi, atau tipe lahan"
               placeholder="Cari kabupaten, provinsi, atau tipe lahan (cth: Bengkalis, Gambut)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -225,7 +226,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
                     </div>
 
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', display: 'block', marginTop: '0.15rem' }}>
-                      Terdeteksi {h.acqDate} · {String(h.acqTime).padStart(4, '0').slice(0, 2)}:{String(h.acqTime).padStart(4, '0').slice(2)} UTC
+                      {firmsDetectionText(h)}
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.35rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
