@@ -1,261 +1,481 @@
-# 🌿 GeoSiaga — Platform Pemantauan Lingkungan Hidup & Mitigasi Bencana Real-Time Indonesia
+# GeoSiaga — Pemantauan Gempa BMKG, Tsunami, Gunung Api, Karhutla, Kualitas Udara & Cuaca Indonesia
+
+**GeoSiaga** adalah aplikasi web progresif (PWA) berbahasa Indonesia untuk memantau
+kondisi lingkungan dan bencana di lokasi Anda: **gempa bumi dan potensi tsunami
+dari BMKG**, **aktivitas gunung api dari PVMBG/MAGMA**, **titik panas kebakaran
+hutan dan lahan (karhutla) dari satelit NASA FIRMS**, **kualitas udara (AQI &
+PM2.5) dan cuaca dari Open-Meteo**, lengkap dengan **notifikasi push per daerah**
+dan alarm darurat yang bisa dipasang di layar utama HP.
+
+> **Di lokasiku sekarang aman nggak, dan aku harus ngapain?**
+> GeoSiaga menjawab pertanyaan itu untuk kota atau lokasi pilihan Anda — dengan
+> sumber data dan waktu pembaruan yang selalu ditampilkan, bukan sekadar angka.
 
 <p align="center">
-  <strong>Platform Pemantauan Lingkungan & Mitigasi Bencana Real-Time Nusantara</strong><br>
-  <em>Menyajikan Data Kualitas Udara (AQI & PM2.5), Cuaca, Deteksi Karhutla (FDRS & Satelit NASA), Aktivitas Gunung Api (PVMBG), dan Peringatan Dini Gempa Bumi (BMKG) dalam Satu Dasbor Presisi Tanpa Latensi.</em>
+  <a href="https://geosiaga-app.arifrenggy.site"><img src="https://img.shields.io/badge/Website_Live-geosiaga--app.arifrenggy.site-2563eb?style=for-the-badge" alt="Website live GeoSiaga" /></a>
+  <img src="https://img.shields.io/badge/Versi-1.2.0-10b981?style=for-the-badge" alt="Versi 1.2.0" />
+  <img src="https://img.shields.io/badge/Node.js-22-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js 22" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lisensi-MIT-f59e0b?style=for-the-badge" alt="Lisensi MIT" /></a>
 </p>
 
-<p align="center">
-  <a href="https://geosiaga.vercel.app" target="_blank">
-    <img src="https://img.shields.io/badge/Akses_Website-geosiaga.vercel.app-2563eb?style=for-the-badge&logo=vercel&logoColor=white" alt="Website" />
-  </a>
-  <img src="https://img.shields.io/badge/Versi-1.2.0-10b981?style=for-the-badge" alt="Versi" />
-  <img src="https://img.shields.io/badge/Lisensi-MIT-f59e0b?style=for-the-badge" alt="Lisensi" />
-  <img src="https://img.shields.io/badge/Status_Data-100%25_Real--Time-059669?style=for-the-badge" alt="Realtime" />
-</p>
+- 🌐 **Website:** https://geosiaga-app.arifrenggy.site
+- 💻 **Repositori:** https://github.com/arifrenggy/GeoSiaga
+- 🇬🇧 **English version:** [README.en.md](README.en.md)
 
 ---
 
-## 📖 Tentang GeoSiaga
+## Daftar Isi
 
-**GeoSiaga** adalah platform web progresif (*Progressive Web App*) karya anak bangsa yang dirancang untuk mendemokratisasi akses data lingkungan hidup dan mitigasi bencana di Indonesia. Mengintegrasikan berbagai API data terbuka resmi dari **BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)**, **PVMBG / MAGMA Indonesia (Pusat Vulkanologi dan Mitigasi Bencana Geologi)**, **NASA FIRMS**, dan **Open-Meteo**, GeoSiaga menyajikan gambaran menyeluruh kondisi ekologis di lebih dari 500 kota dan kabupaten di 38 provinsi di seluruh Nusantara.
-
-Dirancang dengan prinsip desain antarmuka modern yang bersih (*clean flat aesthetic*), kontras tinggi, navigasi intuitif, serta arsitektur data instan (**Zero-Latency SWR Cache & Infallible Fallback**), pengguna dapat memantau kesehatan lingkungan di sekitar mereka secara akurat kapan pun dan di mana pun.
+- [Tentang GeoSiaga](#tentang-geosiaga)
+- [Fitur](#fitur)
+- [Prinsip Kepercayaan Data](#prinsip-kepercayaan-data)
+- [Sumber Data](#sumber-data)
+- [Arsitektur](#arsitektur)
+- [Menjalankan Secara Lokal](#menjalankan-secara-lokal)
+- [Variabel Lingkungan](#variabel-lingkungan)
+- [Endpoint API](#endpoint-api)
+- [Notifikasi Push & Alarm Darurat](#notifikasi-push--alarm-darurat)
+- [Privasi & Data Lokal](#privasi--data-lokal)
+- [Pengujian](#pengujian)
+- [Deployment](#deployment)
+- [Struktur Proyek](#struktur-proyek)
+- [Kontribusi](#kontribusi)
+- [Penafian Keselamatan](#penafian-keselamatan)
+- [Lisensi](#lisensi)
 
 ---
 
-## 🏗️ Arsitektur Aliran Data (Data Pipeline Flow)
+## Tentang GeoSiaga
+
+Indonesia berada di pertemuan tiga lempeng tektonik, memiliki lebih dari seratus
+gunung api aktif, dan menghadapi musim kemarau dengan risiko karhutla serta kabut
+asap. Informasi resminya tersebar di banyak lembaga: BMKG untuk gempa, tsunami,
+dan cuaca; PVMBG/MAGMA untuk gunung api; NASA FIRMS untuk titik panas satelit;
+dan layanan cuaca global untuk kualitas udara.
+
+GeoSiaga menyatukan sumber-sumber itu dalam satu dasbor yang berorientasi pada
+**lokasi pengguna**, bukan sekadar daftar kejadian nasional:
+
+1. Pilih kota (515 kota/kabupaten di 38 provinsi) atau gunakan GPS secara
+   opsional.
+2. Lihat ringkasan kondisi lokasi tersebut: skor Eco-Health, udara, cuaca, UV,
+   gempa terdekat, gunung api terdekat, dan titik panas di sekitar.
+3. Aktifkan notifikasi untuk menerima peringatan yang relevan dengan lokasi
+   Anda — lengkap dengan alasan kenapa peringatan itu dikirim.
+4. Siapkan keluarga: panduan darurat offline, checklist tas siaga, kontak
+   keluarga, dan fasilitas terdekat.
+
+GeoSiaga adalah **alat bantu informasi**, bukan pengganti peringatan resmi.
+Lihat [Penafian Keselamatan](#penafian-keselamatan).
+
+## Fitur
+
+### Pemantauan lingkungan & bencana
+
+- **Gempa bumi BMKG** — gempa terbaru, gempa dirasakan, dan gempa signifikan
+  (M ≥ 5) dari umpan terbuka BMKG, termasuk potensi tsunami dan **shakemap**
+  bila field-nya tersedia di umpan `autogempa.json`. Data pembanding dari USGS
+  dan EMSC Seismic Portal dipakai sebagai pelengkap dan dilabeli sumbernya.
+- **Perkiraan intensitas guncangan (MMI)** di lokasi Anda dari magnitudo, jarak
+  hiposenter, dan kedalaman. Selalu dilabeli **"perkiraan GeoSiaga, bukan data
+  resmi BMKG"**; bila data tidak cukup, nilai tidak ditampilkan.
+- **Gunung api PVMBG/MAGMA** — tingkat aktivitas (Normal–Awas) gunung api
+  Indonesia dan jaraknya dari lokasi Anda.
+- **Karhutla NASA FIRMS** — titik panas satelit dengan tingkat kepercayaan dan
+  **umur deteksi** yang ditampilkan jujur (mis. "terdeteksi 2 jam lalu"), plus
+  indeks bahaya kebakaran (FDRS) per kota.
+- **Kualitas udara** — AQI (dilabeli skala yang dipakai), PM2.5, dan polutan
+  lain dari Open-Meteo Air Quality.
+- **Cuaca & UV** — kondisi saat ini, prakiraan, peluang dan intensitas hujan,
+  serta indeks UV dari Open-Meteo, mengikuti zona waktu lokasi (WIB/WITA/WIT).
+- **Skor Eco-Health** — ringkasan komposit kondisi lingkungan lokasi Anda
+  beserta penjelasan komponennya, dan **tren 7 hari** dari snapshot harian yang
+  tersimpan di perangkat (hari tanpa data ditampilkan sebagai celah, bukan
+  dikarang).
+- **Peta interaktif** (Leaflet/OpenStreetMap) dengan lapisan gempa, gunung api,
+  dan titik panas.
+- **Kartu bagikan 9:16** untuk WhatsApp/Instagram Story, mencantumkan sumber,
+  waktu data, dan peringatan bila data sudah basi.
+- **Widget embed** untuk situs lain dan badge ringkas.
+
+### Notifikasi yang bisa diatur
+
+- **8 jenis notifikasi** yang bisa dinyalakan/dimatikan sendiri: gempa, tsunami,
+  hujan lebat, karhutla, kualitas udara, gunung api, laporan berkala, dan
+  perubahan penting.
+- **Jam tenang** per zona waktu kota: notifikasi non-urgent dibungkam pada jam
+  yang Anda tentukan, sedangkan peringatan urgent keselamatan (potensi tsunami
+  dan gempa M ≥ 6) tetap menembus jam tenang. Jenis yang Anda matikan secara
+  eksplisit tidak pernah dikirim.
+- **Lokasi favorit** hingga 5 lokasi selain kota utama; peringatan dievaluasi
+  untuk lokasi yang paling relevan, satu notifikasi per kejadian per perangkat.
+- **Riwayat peringatan** perangkat Anda (maks. 50 entri) — hanya bisa dibaca
+  oleh perangkat itu sendiri.
+- **Alasan pengiriman** pada setiap peringatan ("kenapa saya menerima ini"),
+  termasuk jarak dan ambang yang terlampaui.
+- **Uji alarm mandiri** dari pengaturan, hanya ke perangkat Anda sendiri dan
+  berlabel jelas sebagai uji.
+- **Indikator kesehatan langganan**: kapan push terakhir berhasil terkirim dan
+  pendaftaran ulang bila endpoint perangkat berubah/kedaluwarsa.
+- **Alarm darurat berbunyi berulang** untuk kejadian urgent sampai dihentikan
+  pengguna, dengan label SIMULASI yang jelas pada mode latihan admin.
+
+### Kesiapsiagaan keluarga
+
+- **Panduan darurat & kontak penting** (termasuk 112) yang bisa dibuka
+  **offline** setelah kunjungan pertama.
+- **Checklist tas siaga** yang tersimpan di perangkat: tambah, hapus, centang,
+  dan pantau progres.
+- **Kontak keluarga** tersimpan lokal, dengan tombol bagikan lokasi lewat
+  WhatsApp — teks disiapkan untuk Anda tinjau dulu, tidak terkirim otomatis.
+- **Fasilitas terdekat** (rumah sakit, pemadam kebakaran, polisi, titik kumpul)
+  dari OpenStreetMap/Overpass, dengan jarak, sumber, dan waktu pengambilan.
+  Koordinat dibulatkan ±100 m sebelum dikirim ke server. Bila layanan Overpass
+  sedang penuh/timeout, aplikasi menampilkan kegagalan secara jujur — bukan
+  daftar kosong yang menyesatkan — dan hasil sukses di-cache 12 jam.
+
+### Keandalan & kepercayaan
+
+- **Panel status sumber data**: kesehatan BMKG, Open-Meteo, NASA FIRMS, dan
+  PVMBG/MAGMA dari pemeriksaan server, termasuk riwayat hasil terakhir dan
+  penanda basi/gagal berulang.
+- **Pemantauan watcher**: heartbeat siklus pemantau peringatan; kegagalan
+  berulang dicatat sebagai log terstruktur dan dapat diteruskan ke webhook
+  admin opsional.
+- **Cadangan harian data push** di volume server dengan retensi terbatas,
+  termasuk cadangan sekali-jalan sebelum migrasi format data.
+- **Rate limiting** per IP pada endpoint publik.
+- **Aksesibilitas**: modal dengan focus trap dan tombol Escape, kontras AA,
+  target sentuh 44px, dukungan `prefers-reduced-motion`.
+- **PWA offline**: service worker melakukan precache shell aplikasi dan panduan
+  darurat; data API tidak pernah disajikan dari cache seolah-olah segar.
+
+## Prinsip Kepercayaan Data
+
+GeoSiaga dibangun di atas aturan sederhana: **lebih baik mengaku tidak tahu
+daripada menampilkan angka yang salah.**
+
+1. **Sumber dan waktu selalu tampil** pada kartu penting.
+2. **Data basi ditandai basi.** Cache lama hanya ditampilkan dengan label
+   kedaluwarsa yang jelas.
+3. **Tidak ada data contoh yang menyamar sebagai data live.** Bila sumber gagal,
+   kartu menampilkan keadaan "tidak tersedia", bukan nilai aman karangan.
+4. **Ketiadaan data bukan berarti aman.** Potensi tsunami yang belum diketahui
+   ditampilkan sebagai "belum diketahui", bukan "tidak berpotensi tsunami".
+5. **Perkiraan dilabeli perkiraan** (mis. MMI), dibedakan dari data resmi.
+6. **Anti-false-alarm**: gempa lama tidak disiarkan sebagai peringatan baru,
+   kejadian yang sama tidak dikirim dua kali (dedup), ada cooldown per jenis
+   peringatan, dan radius dampak mengikuti magnitudo.
+7. **Revisi resmi dihormati**: bila BMKG memperbarui potensi tsunami atau
+   magnitudo naik signifikan, pembaruan dikirim sekali dengan label
+   "Pembaruan BMKG".
+
+## Sumber Data
+
+| Penyedia | Data yang dipakai | Kunci API | Catatan |
+| --- | --- | --- | --- |
+| [BMKG](https://data.bmkg.go.id) | Gempa terbaru/dirasakan/signifikan, potensi tsunami, shakemap | Tidak perlu | Umpan terbuka TEWS (`autogempa.json`, `gempaterkini.json`, `gempadirasakan.json`) |
+| [PVMBG / MAGMA Indonesia](https://magma.esdm.go.id) | Tingkat aktivitas gunung api | Tidak perlu | Diambil lewat proxy server; kegagalan ditampilkan jujur |
+| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov) | Titik panas karhutla satelit | **Perlu** `FIRMS_MAP_KEY` (gratis) | Tanpa kunci, fitur titik panas tampil "tidak tersedia" |
+| [Open-Meteo](https://open-meteo.com) | Cuaca, prakiraan hujan, UV, kualitas udara (AQI/PM2.5) | Tidak perlu | Mengikuti zona waktu lokasi |
+| [USGS](https://earthquake.usgs.gov) & [EMSC](https://www.seismicportal.eu) | Data gempa pembanding | Tidak perlu | Dilabeli sumbernya, bukan pengganti BMKG |
+| [OpenStreetMap / Overpass](https://www.openstreetmap.org) | Peta dasar & fasilitas terdekat | Tidak perlu | Layanan publik dapat penuh/timeout; ada cermin cadangan dan cache |
+| [Leaflet](https://leafletjs.com) | Pustaka peta interaktif | — | Ubin peta dari OpenStreetMap |
+
+Data dari penyedia di atas tetap milik penyedianya dan tunduk pada ketentuan
+masing-masing. GeoSiaga hanya menampilkan dan menafsirkannya untuk lokasi Anda.
+
+## Arsitektur
+
+GeoSiaga adalah satu aplikasi Node.js mandiri: server yang sama menyajikan
+frontend hasil build, menjalankan API, dan memantau sumber bencana untuk
+notifikasi push. Tidak membutuhkan database — data langganan push disimpan
+sebagai berkas JSON di folder `data/` (dipasangi volume saat deployment).
 
 ```mermaid
 flowchart TD
-    subgraph Sumber_Data_Resmi ["📡 Sumber Data Resmi Terbuka"]
-        BMKG_API["🏛️ BMKG InaTEWS\n(Gempa & Seismik Real-Time)"]
-        NASA_API["🛰️ NASA FIRMS VIIRS/MODIS\n(Titik Panas Karhutla)"]
-        PVMBG_API["🌋 PVMBG / MAGMA ESDM\n(Status Vulkanik & Bahaya)"]
-        Meteo_API["⛅ Open-Meteo API\n(Cuaca, Radiasi UV & FDRS)"]
-        AQI_API["🏭 Open-Meteo Air Quality\n(PM2.5, PM10, AQI US EPA)"]
+    subgraph Klien["Perangkat pengguna (PWA)"]
+        UI["React + Vite<br/>dasbor, peta Leaflet, grafik"]
+        SW["Service Worker<br/>precache offline + push"]
+        LS["localStorage<br/>preferensi, favorit, tas siaga,<br/>kontak keluarga, tren Eco-Health"]
     end
 
-    subgraph Service_Layer ["⚙️ Service & Caching Layer"]
-        BMKG_Svc["bmkg.js"]
-        Karhutla_Svc["karhutla.js"]
-        Volcano_Svc["volcanoes.js"]
-        Weather_Svc["weather.js"]
-        AQI_Svc["airQuality.js"]
-        Cache["💾 SWR Cache Engine\n(In-Memory + LocalStorage 15m TTL)"]
+    subgraph Server["Server Node.js (server.mjs)"]
+        API["API proxy & publik<br/>/api/hotspots, /api/volcanoes,<br/>/api/facilities, /api/widget, /api/badge"]
+        PUSH["Watcher push (server/push.mjs)<br/>cek berkala, anti-false-alarm,<br/>kesehatan sumber, cadangan harian"]
+        DATA[("data/<br/>push-subscribers.json<br/>push-state.json, backups/")]
     end
 
-    subgraph Core_Intelligence ["🧠 Modul Kalkulasi & Korelasi Cerdas"]
-        EcoScore["🌿 Indeks Eco-Health 0-100\n(healthIndex.js)"]
-        CigFormula["🚬 Konversi Rokok Berkeley Earth\n(PM2.5 / 22 ug/m3)"]
-        HazeCorrelation["💨 Korelasi Cerdas Kabut Asap\n(Proximity Hotspot + PM2.5 Spike)"]
-        ProximityCalc["📍 Haversine Proximity Engine\n(Gunung Api & Titik Api Terdekat)"]
+    subgraph Sumber["Sumber data eksternal"]
+        BMKG["BMKG<br/>gempa & tsunami"]
+        MAGMA["PVMBG / MAGMA<br/>gunung api"]
+        FIRMS["NASA FIRMS<br/>titik panas"]
+        OM["Open-Meteo<br/>cuaca & udara"]
+        OSM["OpenStreetMap / Overpass<br/>fasilitas terdekat"]
     end
 
-    subgraph UI_Presentation ["🖥️ Dasbor Antarmuka Interaktif"]
-        Hero["Kartu Skor Kesehatan & Rekomendasi Aktivitas"]
-        AQICard["Visualisasi Spektrum AQI & Polutan Mikro"]
-        KarhutlaCard["Indeks FDRS & Pantauan Titik Panas"]
-        VolcanoCard["Status Kawah & Radius Bahaya"]
-        QuakeCard["Peringatan Dini Gempa & Shakemap"]
-        WeatherCard["Prakiraan Cuaca 7 Hari & Indeks UV"]
-        Map["🗺️ Peta Geospasial Leaflet Multi-Layer"]
-        Share["🖼️ Infografis Story 9:16 & Native Share API"]
-        Widget["📱 Web Embed & Android KWGT Widget API"]
-    end
-
-    BMKG_API --> BMKG_Svc
-    NASA_API --> Karhutla_Svc
-    PVMBG_API --> Volcano_Svc
-    Meteo_API --> Weather_Svc
-    AQI_API --> AQI_Svc
-
-    BMKG_Svc --> Cache
-    Karhutla_Svc --> Cache
-    Volcano_Svc --> Cache
-    Weather_Svc --> Cache
-    AQI_Svc --> Cache
-
-    Cache --> EcoScore
-    Cache --> CigFormula
-    Cache --> HazeCorrelation
-    Cache --> ProximityCalc
-
-    EcoScore --> Hero
-    CigFormula --> Hero
-    HazeCorrelation --> KarhutlaCard
-    ProximityCalc --> VolcanoCard
-    ProximityCalc --> KarhutlaCard
-
-    Cache --> AQICard
-    Cache --> QuakeCard
-    Cache --> WeatherCard
-    Cache --> Map
-    
-    Hero & AQICard & KarhutlaCard & VolcanoCard & QuakeCard --> Share
-    Hero & AQICard & WeatherCard --> Widget
+    UI -->|"HTTPS"| API
+    UI --> SW
+    UI --> LS
+    API --> MAGMA
+    API --> FIRMS
+    API --> OSM
+    UI -->|"langsung dari klien"| BMKG
+    UI -->|"langsung dari klien"| OM
+    PUSH -->|"pantau berkala"| BMKG
+    PUSH --> OM
+    PUSH --> FIRMS
+    PUSH --> MAGMA
+    PUSH --> DATA
+    PUSH -->|"Web Push (VAPID)"| SW
 ```
 
----
+Catatan arsitektur:
 
-## 🌟 Modul & Fitur Unggulan
+- **Frontend**: React 19 + Vite, PWA dengan service worker tulisan tangan
+  (`public/sw.js`) dan manifest; peta dan grafik di-lazy-load agar muatan awal
+  ringan.
+- **Server**: Node.js 22 tanpa framework web; handler API memakai standar Web
+  `Request`/`Response` yang sama dengan fungsi serverless di folder `api/`.
+- **Watcher push** berjalan di proses server yang sama, memeriksa sumber data
+  tiap beberapa menit (default 5 menit), menerapkan aturan anti-false-alarm di
+  `server/pushRules.mjs`, dan mencatat kesehatan tiap sumber.
+- **Penyimpanan berkas** aman untuk satu instance server (mutex + tulis atomik).
+  Menjalankan banyak instance yang berbagi berkas yang sama membutuhkan
+  database — di luar cakupan saat ini.
 
-### 1. Skor Kesehatan Lingkungan Komposit (Eco-Health Composite Score)
-- Menggabungkan 5 parameter krusial secara proporsional: **Indeks Polusi Udara (AQI US-EPA)**, **Konsentrasi PM2.5**, **Suhu Terasa (Apparent Temperature)**, **Kelembapan Relatif**, dan **Tingkat Radiasi Sinar UV**.
-- Memberikan skor komposit 0–100 dengan kategori status instan (*Sangat Sehat & Optimal*, *Cukup Baik & Layak*, *Kurang Sehat / Berisiko*, *Berbahaya Bagi Kesehatan*).
-- **Matriks Kesiapan Aktivitas Luar Ruangan**: Rekomendasi kesiapan untuk *Olahraga/Jogging*, *Bersepeda*, *Aktivitas Anak & Lansia*, serta anjuran *Ventilasi Rumah*.
-- **Konversi Bahaya Polusi Berkeley Earth**: Menghitung estimasi bahaya hirupan partikulat harian yang setara dengan hisapan rokok pasif (formula: `1 batang ~ 22 µg/m³ PM2.5 per 24 jam`).
+## Menjalankan Secara Lokal
 
-### 2. Pemantauan Polusi Udara Lengkap & Skala Spektrum AQI (0–500)
-- Standar klasifikasi **US-EPA AQI** (0–500) dengan spektrum warna visual kontinu dan **Jarum Penanda Posisi Dinamis (*Needle Indicator*)** yang bergerak presisi sesuai persentase nilai AQI aktual.
-- Rincian polutan mikro lengkap: **PM2.5**, **PM10**, **Karbon Monoksida (CO)**, **Nitrogen Dioksida (NO2)**, **Sulfur Dioksida (SO2)**, **Ozon Permukaan (O3)**, dan **Partikel Debu**.
-- Grafik historis tren fluktuasi AQI 24 jam per jam untuk membaca pola puncak polusi harian.
+Prasyarat: **Node.js 22** (sesuai `Dockerfile`) dan npm.
 
-### 3. Pusat Pemantauan Karhutla & Deteksi Kabut Asap (Haze Detection)
-- **Sistem Peringkat Bahaya Kebakaran Hutan BMKG (FDRS)**: Menghitung status kerawanan lahan (*Aman/Rendah, Sedang, Rawan/Tinggi, Sangat Rawan/Ekstrem*) berdasarkan kelembapan, suhu, dan curah hujan.
-- **Titik Panas Satelit NASA (VIIRS/SNPP & MODIS)**: Pemantauan koordinat kebakaran hutan real-time, daya radiasi api (*FRP MW*), dan tingkat kepercayaan satelit.
-- **Korelasi Cerdas Kabut Asap (*Smart Haze Cross-Correlation*)**: Mengkorelasikan jarak titik api terdekat dengan lonjakan partikulat PM2.5 lokal untuk membedakan antara kabut biasa (*mist/fog*) dan asap kebakaran beracun (*toxic wildfire haze*).
-
-### 4. Pemantauan Aktivitas Gunung Api PVMBG / MAGMA Indonesia
-- **Deteksi Jarak Kawah Terdekat (*Proximity Intelligence*)**: Menghitung jarak ke kawah gunung api aktif terdekat secara otomatis berdasarkan koordinat GPS atau kota pilihan via *Haversine formula*.
-- **Status 4 Level Resmi PVMBG**: Menampilkan tingkat aktivitas vulkanik (*Level I Normal, Level II Waspada, Level III Siaga, Level IV Awas*) lengkap dengan radius steril kawah dan panduan hujan abu.
-- **Direktori Gunung Api Indonesia**: Modal pencarian dan filter status seluruh gunung api aktif di Nusantara.
-
-### 5. Sistem Peringatan Dini Seismik BMKG (Earthquake & Tsunami Alert)
-- **Auto-Gempa Real-Time**: Terhubung langsung ke *BMKG Indonesia Tsunami Early Warning System (InaTEWS)* untuk mendeteksi gempa bumi terkini dalam hitungan detik.
-- Rincian parameter seismik: Magnitudo, Kedalaman, Koordinat Lintang/Bujur, Wilayah Episentrum, Skala Intensitas MMI, dan Status Potensi Tsunami.
-- Visualisasi peta guncangan mikro (*Shakemap raster*) resmi dari BMKG dan riwayat 15 gempa bumi terkini di Indonesia.
-
-### 6. Prakiraan Cuaca 7 Hari & Indeks UV Ekstrem
-- Suhu saat ini, suhu terasa (*feels-like*), persentase kelembapan, tekanan udara permukaan, kecepatan dan arah angin.
-- Grafik prakiraan cuaca komprehensif 7 hari ke depan lengkap dengan visualisasi kondisi langit, rentang suhu min/max, dan probabilitas hujan.
-- Pengukur indeks radiasi Ultraviolet (UV) matahari disertai waktu aman terpapar dan anjuran tabir surya (*sunscreen*).
-
-### 7. Peta Geospasial Interaktif Nusantara (Leaflet Multi-Layer)
-- Peta geospasial responsif dengan kontrol layer filter interaktif:
-  - 🏙️ **Stasiun Kota**: Pin penanda kota bernuansa Royal Blue (`#2563eb`) dengan lingkaran radius pantau cerdas (8 km & 25 km).
-  - 🌋 **Gunung Api**: Titik kawah dengan radius bahaya sesuai level status PVMBG.
-  - 🔥 **Titik Panas Karhutla**: Titik kebakaran hutan aktif dari satelit cuaca.
-  - ⚡ **Gempa Bumi**: Lingkaran getaran seismik sesuai magnitudo gempa.
-
-### 8. Generator Kartu Infografis 9:16 & Native Web Share
-- Menghasilkan kartu infografis vertikal resolusi tinggi (rasio 9:16 HD) yang digambar secara presisi via **HTML5 Canvas 2D**.
-- *Live Preview* modal yang 100% selaras (*1:1 identical*) dengan hasil ekspor gambar PNG.
-- **1-Tap Direct Web Share API**: Terintegrasi langsung dengan *Native Share Sheet* smartphone (*Android / iOS*) untuk membagikan laporan ke **WhatsApp Status/Story**, **Instagram Stories**, **Twitter/X**, dan Telegram.
-
-### 9. Widget Web Embed & Integrasi Android (KWGT / Tasker)
-- **Widget Web Embed Iframe**: Menyediakan kode sematan HTML/iframe responsif (*dark/light mode*) untuk dipasang pada blog atau situs berita eksternal.
-- **Android Widget API (`/api/widget-data`)**: Endpoint JSON ringan dengan header CORS terbuka dan cache HTTP 5 menit untuk integrasi widget layar utama smartphone Android via **KWGT Kustom Widget** atau **Tasker**.
-
-### 10. Panduan Tanggap Darurat & Kontak Darurat 112 Indonesia
-- Akses cepat tombol panggilan darurat **Call 112** (Layanan Panggilan Darurat Nasional Indonesia).
-- Panduan protokol keselamatan komprehensif standar BNPB & BPBD:
-  - 🚨 **Protokol Gempa Bumi** (Drop, Cover, Hold On, Evakuasi)
-  - 🌊 **Protokol Tsunami** (Aturan 20-20-20)
-  - 🌋 **Protokol Erupsi Gunung Api & Hujan Abu**
-  - 🌧️ **Protokol Banjir & Cuaca Ekstrem**
-  - 😷 **Protokol Polusi Udara Ekstrem & Kabut Asap**
-- Direktori kontak instansi tanggap bencana: **Basarnas (115)**, **Ambulans (118/119)**, **Damkar (113)**, **Kepolisian (110)**, dan **PLN (123)**.
-
-### 11. Kesiapsiagaan Keluarga (Tas Siaga, Kontak WhatsApp, Fasilitas Terdekat)
-Tombol **Siaga Keluarga** di header membuka tiga tab (lazy-load dan ikut precache, jadi bisa dibuka offline):
-- 🎒 **Checklist tas siaga** persisten di perangkat (`localStorage`): item bawaan (air, makanan, obat/P3K, dokumen, senter, powerbank, pakaian, uang tunai, peluit, masker, dll), tambah/hapus item sendiri, centang, progres %, reset centang, dan pulihkan item bawaan. Data checklist tidak pernah dikirim ke server.
-- 👨‍👩‍👧 **Kontak keluarga lokal + bagikan lokasi via WhatsApp**: nama + nomor tersimpan hanya di perangkat (tidak dikirim ke server GeoSiaga), normalisasi nomor Indonesia `08...` → `62...`, validasi bentuk nomor yang longgar dan jujur (GeoSiaga tidak bisa memeriksa apakah nomor terdaftar di WhatsApp). Tombol WhatsApp hanya membuka tautan `wa.me` dengan teks terisi — koordinat + tautan peta OpenStreetMap + waktu GPS disimpan bila ada GPS, atau kota terpilih yang ditegaskan bukan titik persis. Tidak ada pesan terkirim otomatis; pengguna meninjau dan menekan kirim sendiri.
-- 🏥 **Fasilitas terdekat** (rumah sakit, pemadam kebakaran, polisi dalam radius 10 km dari lokasi tampilan) dari **OpenStreetMap via Overpass API**; titik kumpul evakuasi/pos tanggap bencana hanya tampil bila tag OSM-nya (`emergency=assembly_point`/`disaster_response`) benar-benar ada hasilnya. Pencarian hanya berjalan saat tombol ditekan: koordinat lokasi tampilan yang dibulatkan ke 3 angka desimal (±100 m) dikirim ke server GeoSiaga lalu diteruskan ke Overpass. Query lewat proxy server (`GET /api/facilities`) agar rate-limit Overpass aman (satu query gabungan, cache bersama 12 jam, permintaan serentak digabung, batas per IP, query templat tetap, User-Agent GeoSiaga); hasil juga di-cache di perangkat per titik bulat. Nama, jenis, jarak perkiraan garis lurus, alamat/telepon bila terpetakan, tautan peta OpenStreetMap, serta sumber + waktu ambil selalu ditampilkan. Keadaan gagal/timeout/kosong dinyatakan jujur: data OpenStreetMap hasil kontribusi sukarelawan bisa belum lengkap, dan tidak adanya hasil **bukan** berarti tidak ada fasilitas sungguhan — dalam keadaan darurat hubungi **112**.
-
----
-
-## ⚡ Rekayasa Kinerja & Optimasi (Performance Engineering)
-
-Sistem GeoSiaga dirancang dengan standar performa tinggi untuk menjamin kecepatan akses:
-
-| Aspek Optimasi | Implementasi Teknis | Dampak Kinerja |
-| :--- | :--- | :--- |
-| **Zero-Latency State** | State diinisialisasi instan pada saat mount tanpa blocking skeleton | Navigasi halaman dan render awal **0.00ms** |
-| **Persistent Storage Cache** | SWR Cache berbasis `localStorage` dengan TTL 15 menit & auto-cleanup | Data tetap tersedia instan saat halaman dibuka kembali |
-| **Search Prefetching** | Prefetching data kota saat pengguna mengarahkan kursor (*hover/touch*) | Waktu respons transisi kota terpilih turun drastis |
-| **Code Splitting & Bundling** | `React.lazy()` + isolasi vendor chunks (Leaflet, Recharts, Icons) | Ukuran JavaScript inisial berkurang hingga **-85%** |
-| **Universal Timeouts** | `AbortController` dengan fallback otomatis jika server BMKG lambat | Mencegah aplikasi mengalami *freeze* atau *stuck loading* |
-| **Dynamic SEO & Offline Sync** | Sinkronisasi metadata `<title>`, `<meta>`, dan pendeteksi offline | Indeks mesin pencari optimal & notifikasi jika koneksi terputus |
-
----
-
-## 🚀 Menjalankan di Hosting Mana Pun
-
-GeoSiaga menyertakan server Node mandiri (`server.mjs`) — satu perintah, jalan di
-hosting apa pun yang bisa menjalankan Node.js 18+ (Railway, Render, VPS, Docker, dll.):
-
-```
+```bash
+git clone https://github.com/arifrenggy/GeoSiaga.git
+cd GeoSiaga
 npm install
+
+# Pengembangan frontend (Vite dev server)
+npm run dev
+
+# Produksi lokal: build lalu jalankan server Node
 npm run build
-npm start          # jalankan server di http://localhost:3000 (port mengikuti process.env.PORT)
+npm start          # http://localhost:3000
+
+# Atau sekaligus
+npm run start:prod
+
+# Pengujian
+npm test
 ```
 
-Server ini menyajikan frontend hasil build (`dist/`) *sekaligus* seluruh API aplikasi
-(`/api/hotspots`, `/api/volcanoes`, `/api/widget`, `/api/badge`, `/api/facilities`, notifikasi peringatan dini).
-Kunci dibaca otomatis dari environment variable atau file `.env`.
+Tanpa konfigurasi apa pun aplikasi tetap berjalan: data BMKG, Open-Meteo, dan
+gunung api tampil; titik panas FIRMS dan notifikasi push tampil sebagai belum
+aktif sampai kuncinya diisi. Salin `.env.example` menjadi `.env` untuk
+mengaktifkannya:
 
-Kunci yang dibutuhkan (semua gratis, salin ke `.env` di folder proyek):
+```bash
+cp .env.example .env
+# isi FIRMS_MAP_KEY dan kunci VAPID (npx web-push generate-vapid-keys)
+```
 
-| Kunci | Keterangan |
-|---|---|
-| `FIRMS_MAP_KEY` | Untuk data titik panas karhutla — registrasi gratis di https://firms.modaps.eosdis.nasa.gov/api/map_key/ . Tanpa kunci ini, fitur hotspot menampilkan status jujur "data satelit tidak tersedia" (tidak ada data palsu). |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Untuk notifikasi peringatan dini — dibuat sendiri lewat `npx web-push generate-vapid-keys`. Tanpa kunci ini, aplikasi tetap jalan normal tanpa notifikasi. |
-| `ADMIN_WEBHOOK_URL` (opsional) | URL webhook admin untuk kabar sumber data gagal berulang/pulih (tanpa nilai default; cooldown anti-spam `ADMIN_WEBHOOK_COOLDOWN_MIN`, default 60 menit). Kesehatan pemantau juga tampil jujur di panel Status Sumber Data dan `GET /api/push/status`. Cadangan harian data push tersimpan di `data/backups/` (retensi `PUSH_BACKUP_RETENTION`, default 7). |
+## Variabel Lingkungan
 
-Data gempa (BMKG), cuaca & kualitas udara (Open-Meteo), status gunung api (halaman resmi
-MAGMA ESDM), dan fasilitas terdekat (OpenStreetMap/Overpass) tidak membutuhkan kunci API sama
-sekali. Endpoint Overpass bisa diganti lewat env opsional `OVERPASS_API_URL` (harus https;
-tanpa env ini dipakai instance publik `overpass-api.de`).
+Semua variabel bersifat opsional kecuali yang ditandai perlu untuk fitur
+tertentu. Jangan pernah meng-commit nilai rahasia ke repositori.
 
-Catatan:
-- `/api/og` (kartu preview sosial media) hanya tersedia bila di-host di Vercel — fitur lain tidak terpengaruh.
-- Untuk mencoba mode produksi di lokal: `npm run build && npm start`.
+| Variabel | Perlu untuk | Default | Keterangan |
+| --- | --- | --- | --- |
+| `PORT` | Server | `3000` | Port HTTP server |
+| `FIRMS_MAP_KEY` | Titik panas karhutla | — | Kunci gratis dari NASA FIRMS |
+| `HOTSPOT_DAYS` | Titik panas | `3` | Rentang hari titik panas (1–5) |
+| `VAPID_PUBLIC_KEY` | Notifikasi push | — | Pasangan kunci VAPID (`npx web-push generate-vapid-keys`) |
+| `VAPID_PRIVATE_KEY` | Notifikasi push | — | Rahasia; hanya di server |
+| `VAPID_SUBJECT` | Notifikasi push | `mailto:admin@geosiaga.id` | Kontak pemilik aplikasi untuk layanan push |
+| `PUSH_SIM_KEY` | Uji/simulasi admin | — | Tanpa kunci ini endpoint uji/simulasi admin dimatikan; permintaan wajib membawa header `x-sim-key` |
+| `PUSH_CHECK_INTERVAL_MIN` | Watcher | `5` | Interval pemeriksaan sumber (menit) |
+| `PUSH_DAILY_HOUR` | Laporan harian | `7` | Jam laporan harian menurut zona kota penerima |
+| `PUSH_STATUS_MODE` | Laporan berkala | `daily` | `daily` (jam tetap) atau `random` (interval acak) |
+| `PUSH_FIRST_STATUS_MIN` | Mode random | `3` | Laporan pertama setelah server menyala (menit) |
+| `PUSH_STATUS_MIN_MIN` / `PUSH_STATUS_MAX_MIN` | Mode random | `45` / `240` | Rentang interval laporan acak (menit) |
+| `PUSH_REPORT_EVERY_MIN` | Laporan gabungan | `60` | Interval laporan gabungan mode random; `0` mematikan |
+| `PUSH_TEST_ALARM` | Uji alarm | — | `1` mengirim uji alarm sekali saat server mulai; matikan setelah uji |
+| `PUSH_ALARM_REPEAT` | Alarm darurat | `4` | Berapa kali alarm urgent dibunyikan ulang; `0` mematikan |
+| `PUSH_ALARM_REPEAT_SEC` | Alarm darurat | `40` | Jarak antar bunyi ulang (detik) |
+| `PUSH_RAIN_PROB` | Notif bakal hujan | `60` | Ambang peluang hujan (%) |
+| `PUSH_AIR_BAD` | Notif udara | `60` | AQI mulai dianggap tidak sehat |
+| `PUSH_PERUBAHAN` | Notif perubahan | `on` | `off` mematikan notifikasi perubahan status |
+| `PUSH_PERUBAHAN_COOLDOWN_MIN` | Notif perubahan | `5` | Cooldown antar notifikasi perubahan (menit) |
+| `PUSH_PERUBAHAN_CAP_HARIAN` | Notif perubahan | `40` | Batas notifikasi perubahan per hari |
+| `PUSH_BACKUP_RETENTION` | Cadangan data | `7` | Jumlah cadangan harian data push yang disimpan |
+| `ADMIN_WEBHOOK_URL` | Pemantauan | — | Opsional, tanpa default: POST JSON saat sumber gagal berulang/pulih |
+| `ADMIN_WEBHOOK_COOLDOWN_MIN` | Pemantauan | `60` | Cooldown anti-spam webhook per kejadian (menit) |
+| `OVERPASS_API_URL` | Fasilitas terdekat | instance publik + cermin | Harus HTTPS; bila diisi, hanya endpoint ini yang dipakai |
+| `TRUST_PROXY` | Rate limiting | percaya proxy | Set `0` bila server diakses langsung tanpa proxy tepercaya |
+| `VITE_CARTO_API_KEY` | — | — | Tercantum di `.env.example` lama; saat ini tidak dibaca kode |
 
-## 🔔 Notifikasi Peringatan Dini (Web Push berbasis daerah)
+## Endpoint API
 
-GeoSiaga mengirim notifikasi ke perangkat warga *secara otomatis* saat server mendeteksi potensi bencana
-di sekitar daerah warga:
+Semua endpoint dilayani server Node yang sama dan dibatasi rate limit per IP.
+Endpoint bertanda 🔒 membutuhkan header `x-sim-key` yang cocok dengan
+`PUSH_SIM_KEY`.
 
-- 🚨 *Gempa M ≥ 5.0* (data BMKG) — dikirim bila titik pusat gempa berada dalam radius dampak magnitudonya dari kota warga
-- ⚠️ *Potensi tsunami* — siaran ke seluruh pendaftar
-- 🌧️ *Hujan sangat lebat* (≥ 10 mm/jam, Open-Meteo) per kota — waspada banjir/longsor
-- 🔥 *Karhutla* — ≥ 3 titik api satelit (kepercayaan tinggi, NASA FIRMS) dalam radius 50 km dari kota
+| Metode | Endpoint | Keterangan |
+| --- | --- | --- |
+| GET | `/api/hotspots` | Titik panas NASA FIRMS (butuh `FIRMS_MAP_KEY` di server) |
+| GET | `/api/volcanoes` | Tingkat aktivitas gunung api PVMBG/MAGMA |
+| GET | `/api/facilities?lat=…&lon=…` | Fasilitas terdekat dari OpenStreetMap/Overpass untuk koordinat di Indonesia |
+| GET | `/api/widget?city=…&lat=…&lon=…` | Data ringkas untuk widget/embed |
+| GET | `/api/badge?city=…` | Badge SVG ringkas |
+| GET | `/api/push/public-key` | Kunci publik VAPID untuk berlangganan push |
+| POST | `/api/push/subscribe` | Daftar/perbarui langganan (kota, lokasi favorit, preferensi) |
+| POST | `/api/push/unsubscribe` | Berhenti berlangganan |
+| POST | `/api/push/history` | Riwayat peringatan milik endpoint pemanggil |
+| POST | `/api/push/subscription-health` | Kesehatan langganan milik endpoint pemanggil |
+| POST | `/api/push/self-test` | Uji alarm hanya ke perangkat pemanggil yang terdaftar |
+| GET | `/api/push/status` | Status watcher, kesehatan sumber data, dan jumlah langganan |
+| POST | `/api/push/test` 🔒 | Uji alarm admin ke semua pelanggan |
+| POST | `/api/push/simulasi` 🔒 | Simulasi darurat berlabel SIMULASI ke semua pelanggan |
 
-Notifikasi muncul dengan pola getar alarm. Saat aplikasi terbuka dan gempa baru masuk, sirine dua nada
-juga diputar langsung di aplikasi.
+`api/og.jsx` (gambar Open Graph dinamis) hanya tersedia pada deployment Vercel
+dan tidak dilayani server mandiri.
 
-Cara pakai:
+## Notifikasi Push & Alarm Darurat
 
-1. Pastikan kunci VAPID sudah terisi di `.env` (lihat tabel di bagian *Menjalankan di
-   Hosting Mana Pun*):
-2. Jalankan server (`npm start`) — server otomatis memantau BMKG/Open-Meteo/FIRMS tiap 5 menit
-3. Warga: buka aplikasi, pilih kota — atau ketuk ikon GPS agar GeoSiaga memakai koordinat
-   tepat lokasinya (nama kampung/desa dikenali otomatis via OpenStreetMap, jadi tidak harus
-   ada di daftar kota) — lalu ketuk ikon lonceng di header dan izinkan notifikasi
+Watcher memeriksa sumber data secara berkala (default tiap 5 menit) dan hanya
+mengirim peringatan yang relevan untuk lokasi tiap pelanggan:
 
-Catatan portabilitas: langganan disimpan di file `data/push-subscribers.json` (tanpa database).
-Di iOS, notifikasi push hanya berfungsi setelah aplikasi ditambahkan ke layar utama (PWA).
-Suara alarm mengikuti pengaturan notifikasi perangkat masing-masing.
+| Jenis | Pemicu utama |
+| --- | --- |
+| Gempa | Gempa BMKG M ≥ 5,0 dalam radius dampak menurut magnitudo (150–800 km), kejadian segar (< 6 jam), belum pernah dikirim |
+| Tsunami | BMKG menyatakan potensi tsunami — disiarkan ke semua pelanggan |
+| Hujan lebat | Prakiraan hujan maksimum ≥ 10 mm/jam dalam 6 jam ke depan (Open-Meteo) |
+| Karhutla | ≥ 3 titik api berkeyakinan tinggi dalam radius 50 km (NASA FIRMS) |
+| Kualitas udara | AQI melampaui ambang tidak sehat (default 60) |
+| Gunung api | Perubahan tingkat aktivitas gunung api terdekat |
+| Laporan berkala | Ringkasan harian/berkala menurut zona waktu kota penerima |
+| Perubahan penting | Perubahan status penting lain di wilayah pelanggan, dengan cooldown dan batas harian |
 
-## 🛠️ Tumpukan Teknologi (Tech Stack)
+Aturan mainnya:
 
-- **Framework**: [React 19](https://react.dev/) + [Vite 8](https://vitejs.dev/)
-- **Styling**: Vanilla CSS (Custom Design System, Dark Mode Support, Zero Bloat)
-- **Pemetaan**: [Leaflet 1.9.4](https://leafletjs.com/) + [React-Leaflet 5](https://react-leaflet.js.org/) + OpenStreetMap
-- **Visualisasi Grafik**: [Recharts 3.10](https://recharts.org/)
-- **Ikonografi**: [Lucide React](https://lucide.dev/)
-- **Manipulasi Waktu**: [date-fns](https://date-fns.org/)
-- **Dynamic OG Image**: `@vercel/og`
-- **Sumber Data Terbuka**:
-  - BMKG Indonesia Open Data (TEWS Seismik & Gempa Bumi)
-  - PVMBG / MAGMA Indonesia (Pusat Vulkanologi & Mitigasi Bencana Geologi)
-  - NASA FIRMS (Fire Information for Resource Management System)
-  - Open-Meteo Weather & Air Quality API
-  - OpenStreetMap (Overpass API untuk fasilitas terdekat, Nominatim untuk nama tempat GPS)
+- Preferensi jenis dan jam tenang tiap pelanggan selalu dihormati; peringatan
+  urgent (tsunami, gempa M ≥ 6) menembus jam tenang, tetapi jenis yang
+  dimatikan pengguna tidak pernah dikirim.
+- Alarm urgent berbunyi berulang (default 4 kali tiap 40 detik) sampai
+  dihentikan dari notifikasi/aplikasi.
+- Simulasi dan uji admin selalu berlabel jelas dan tidak dicatat sebagai
+  peringatan nyata di riwayat.
+- Di iPhone/iPad, Web Push hanya bekerja setelah GeoSiaga **ditambahkan ke
+  Layar Utama** (PWA terpasang) dan izin notifikasi diberikan dari sana.
+- Pengiriman push bergantung pada layanan push peramban dan koneksi perangkat;
+  GeoSiaga tidak dapat menjamin notifikasi selalu tiba tepat waktu. Untuk
+  peringatan resmi, ikuti BMKG dan BPBD setempat.
 
----
+## Privasi & Data Lokal
 
-## 📄 Lisensi (License)
+- **Tanpa akun.** GeoSiaga tidak meminta nama, email, atau kata sandi.
+- **GPS bersifat opt-in.** Koordinat presisi tersimpan di perangkat Anda dan
+  hanya dikirim ke server bila Anda secara eksplisit menjadikannya lokasi
+  notifikasi/favorit. Koordinat di luar Indonesia ditolak untuk notifikasi.
+- **Data perangkat** (preferensi notifikasi, lokasi favorit, checklist tas
+  siaga, kontak keluarga, tren Eco-Health) tersimpan di `localStorage`
+  peramban Anda dan tidak dikirim ke server, kecuali lokasi/preferensi yang
+  memang diperlukan untuk mengirim notifikasi.
+- **Data server** hanya berupa langganan push: endpoint perangkat, kunci push
+  peramban, kota/lokasi pilihan, preferensi, dan riwayat peringatan perangkat
+  itu. Riwayat dan kesehatan langganan hanya dapat dibaca oleh endpoint
+  pemiliknya.
+- **Fasilitas terdekat**: koordinat dibulatkan ±100 m di klien dan server
+  sebelum diteruskan ke OpenStreetMap/Overpass.
+- Berhenti berlangganan menghapus langganan Anda dari server.
 
-Proyek ini dirilis di bawah lisensi terbuka [MIT License](LICENSE). Bebas digunakan, dipelajari, dan dikembangkan untuk kepentingan publik, penelitian, dan kemanusiaan.
+## Pengujian
+
+```bash
+npm test
+```
+
+Suite pengujian memakai test runner bawaan Node (`node --test`) dan saat ini
+berisi **118 pengujian** yang mencakup aturan anti-false-alarm, migrasi dan
+validasi langganan, preferensi/jam tenang, kesehatan sumber dan cadangan,
+perkiraan MMI, GPS dan privasi lokasi, kesiapsiagaan keluarga, fasilitas
+terdekat (termasuk cermin Overpass), serta kejujuran data basi. Seluruhnya harus
+lolos sebelum perubahan digabungkan ke `main`.
+
+## Deployment
+
+Deployment resmi berjalan di **Railway** dan terhubung ke repositori ini:
+setiap push ke branch `main` memicu build dan deploy otomatis.
+
+- Build memakai `Dockerfile` (Node 22): `npm ci`, `npm run build`, lalu
+  `node server.mjs` (lihat juga `railway.json`).
+- Folder `/app/data` dipasangi **volume persisten** agar langganan push tidak
+  hilang saat deploy ulang; cadangan harian ditulis ke `data/backups/`.
+- Variabel rahasia (`FIRMS_MAP_KEY`, kunci VAPID, `PUSH_SIM_KEY`) diatur di
+  dashboard Railway, tidak pernah di repositori.
+- Healthcheck Railway memakai `GET /`.
+
+Menjalankan di tempat lain (VPS, Render, Docker) pada dasarnya sama: build
+frontend, jalankan `node server.mjs`, pasang volume persisten untuk `data/`,
+dan isi variabel lingkungan yang dibutuhkan. Satu instance server adalah
+konfigurasi yang didukung untuk penyimpanan berkas saat ini.
+
+## Struktur Proyek
+
+```text
+GeoSiaga/
+├── api/                  # Handler API (hotspots, volcanoes, facilities,
+│                         #   widget, badge, og khusus Vercel)
+├── public/               # Service worker, manifest PWA, ikon, robots.txt,
+│                         #   sitemap.xml
+├── server/               # Logika server: push & watcher, aturan peringatan,
+│                         #   kesehatan sumber, cadangan, rate limiting
+├── server.mjs            # Server Node mandiri (statis + API + watcher)
+├── src/
+│   ├── components/       # Kartu data, modal, peta, grafik, embed
+│   ├── hooks/            # Hook React (geolokasi, mode gelap, aksesibilitas)
+│   ├── services/         # Klien sumber data (BMKG, cuaca, udara, gunung)
+│   └── utils/            # Logika murni teruji (MMI, preferensi, tas siaga, …)
+├── tests/                # Pengujian Node test runner
+├── data/                 # Data runtime server (langganan push; volume)
+├── index.html            # Shell PWA + meta SEO/Open Graph/JSON-LD
+├── vite.config.js        # Build Vite + precache service worker
+├── Dockerfile            # Image produksi Node 22
+└── railway.json          # Konfigurasi deploy Railway
+```
+
+## Kontribusi
+
+Kontribusi dipersilakan, terutama yang memperkuat kepercayaan data dan
+keandalan peringatan:
+
+1. Fork repositori dan buat branch dari `main`.
+2. Jaga prinsip [kepercayaan data](#prinsip-kepercayaan-data): jangan tampilkan
+   data contoh/basi sebagai data live, selalu cantumkan sumber dan waktu.
+3. Tambahkan atau perbarui pengujian untuk logika baru; pastikan `npm test`
+   dan `npm run build` lolos.
+4. Jelaskan perubahan dan cara memverifikasinya pada pull request.
+
+Untuk laporan bug yang berkaitan dengan peringatan yang salah/tidak terkirim,
+sertakan waktu kejadian, kota/lokasi pilihan, dan tangkapan layar bila ada —
+tanpa membagikan endpoint push atau kunci apa pun.
+
+## Penafian Keselamatan
+
+GeoSiaga adalah alat bantu informasi publik dan **bukan pengganti peringatan
+resmi** dari BMKG, PVMBG, BNPB/BPBD, atau otoritas setempat. Data dapat
+terlambat, tidak lengkap, atau tidak tersedia karena gangguan sumber data,
+jaringan, atau perangkat. Perkiraan yang ditampilkan aplikasi (mis. intensitas
+guncangan) bukan data resmi dan tidak boleh menjadi satu-satunya dasar
+keputusan keselamatan.
+
+Dalam keadaan darurat, hubungi **112** dan ikuti arahan otoritas setempat.
+Bila merasakan guncangan kuat atau tanda alam tsunami (air laut surut tiba-tiba,
+suara gemuruh), segera menjauh ke tempat tinggi tanpa menunggu notifikasi apa
+pun.
+
+## Lisensi
+
+[MIT](LICENSE) © 2026 GeoSiaga Contributors.
+
+Data bencana dan lingkungan yang ditampilkan berasal dari BMKG, PVMBG/MAGMA,
+NASA FIRMS, Open-Meteo, USGS, EMSC, dan OpenStreetMap, dan tetap tunduk pada
+ketentuan serta atribusi masing-masing penyedia.

@@ -4,9 +4,34 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/leaf.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-    <title>GeoSiaga: Dashboard Pantauan Lingkungan Real-time Indonesia</title>
-    <meta name="description" content="Dashboard pemantauan kualitas udara (AQI), cuaca BMKG, indeks UV, gempa bumi, dan gunung api aktif real-time di seluruh Indonesia." />
-    
+    <title>GeoSiaga — Gempa BMKG, Tsunami, Gunung Api, Karhutla, Kualitas Udara & Cuaca Indonesia</title>
+    <meta name="description" content="GeoSiaga memantau gempa bumi dan potensi tsunami BMKG, gunung api PVMBG/MAGMA, titik panas karhutla NASA FIRMS, kualitas udara AQI PM2.5, dan cuaca Open-Meteo untuk lokasi Anda di Indonesia, dengan notifikasi push per daerah." />
+    <meta name="keywords" content="GeoSiaga, gempa BMKG, potensi tsunami, gunung api PVMBG, MAGMA, karhutla, NASA FIRMS, titik panas, kualitas udara, AQI, PM2.5, cuaca Indonesia, peringatan dini, notifikasi gempa, PWA bencana Indonesia" />
+    <meta name="author" content="GeoSiaga Contributors" />
+    <meta name="robots" content="index, follow" />
+    <meta name="application-name" content="GeoSiaga" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "GeoSiaga",
+        "alternateName": "GeoSiaga — Pemantauan Lingkungan & Bencana Indonesia",
+        "description": "Aplikasi web progresif untuk memantau gempa bumi dan potensi tsunami BMKG, aktivitas gunung api PVMBG/MAGMA, titik panas karhutla NASA FIRMS, kualitas udara AQI PM2.5, dan cuaca Open-Meteo di Indonesia, dengan notifikasi push per daerah dan panduan darurat offline.",
+        "url": "https://geosiaga-app.arifrenggy.site/",
+        "inLanguage": "id",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web, Android, iOS",
+        "browserRequirements": "Requires JavaScript",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "IDR"
+        },
+        "isAccessibleForFree": true,
+        "sameAs": ["https://github.com/arifrenggy/GeoSiaga"]
+      }
+    </script>
+
     
     <!-- Open Graph / WhatsApp / Facebook Meta Tags -->
     <link rel="canonical" href="__SITE_URL__/" />
@@ -14,8 +39,8 @@
     <meta property="og:site_name" content="GeoSiaga" />
     <meta property="og:locale" content="id_ID" />
     <meta property="og:url" content="__SITE_URL__/" />
-    <meta property="og:title" content="GeoSiaga: Dashboard Pantauan Lingkungan & Bencana Real-Time" />
-    <meta property="og:description" content="Pantau Kualitas Udara (AQI), Cuaca BMKG, Indeks UV, Seismik Gempa & Gunung Api Aktif di 500+ Kota Indonesia." />
+    <meta property="og:title" content="GeoSiaga — Gempa BMKG, Tsunami, Gunung Api, Karhutla & Kualitas Udara Indonesia" />
+    <meta property="og:description" content="Pantau gempa dan potensi tsunami BMKG, gunung api PVMBG/MAGMA, titik panas karhutla NASA FIRMS, kualitas udara AQI PM2.5, dan cuaca untuk lokasi Anda di Indonesia, dengan notifikasi push per daerah." />
     <meta property="og:image" content="__SITE_URL__/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -23,8 +48,8 @@
     
     <!-- Twitter Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="GeoSiaga: Dashboard Pantauan Lingkungan & Bencana Real-Time" />
-    <meta name="twitter:description" content="Pantau Kualitas Udara (AQI), Cuaca BMKG, Indeks UV, Seismik Gempa & Gunung Api Aktif di 500+ Kota Indonesia." />
+    <meta name="twitter:title" content="GeoSiaga — Gempa BMKG, Tsunami, Gunung Api, Karhutla & Kualitas Udara Indonesia" />
+    <meta name="twitter:description" content="Pantau gempa dan potensi tsunami BMKG, gunung api PVMBG/MAGMA, titik panas karhutla NASA FIRMS, kualitas udara AQI PM2.5, dan cuaca untuk lokasi Anda di Indonesia, dengan notifikasi push per daerah." />
     <meta name="twitter:image" content="__SITE_URL__/og-image.png" />
     <!-- PWA meta tags -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -49,6 +74,40 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   </head>
   <body>
+    <noscript>
+      <main>
+        <h1>GeoSiaga — Pemantauan Gempa, Tsunami, Gunung Api, Karhutla, Kualitas Udara &amp; Cuaca Indonesia</h1>
+        <p>
+          GeoSiaga adalah aplikasi web progresif (PWA) berbahasa Indonesia yang
+          menjawab pertanyaan: di lokasiku sekarang aman nggak, dan aku harus
+          ngapain? GeoSiaga menyatukan data gempa bumi dan potensi tsunami dari
+          BMKG, aktivitas gunung api dari PVMBG/MAGMA, titik panas kebakaran
+          hutan dan lahan (karhutla) dari satelit NASA FIRMS, serta kualitas
+          udara (AQI &amp; PM2.5), cuaca, dan indeks UV dari Open-Meteo untuk
+          515 kota/kabupaten di 38 provinsi Indonesia.
+        </p>
+        <h2>Fitur utama</h2>
+        <ul>
+          <li>Gempa terbaru, gempa dirasakan, potensi tsunami, dan shakemap BMKG</li>
+          <li>Perkiraan intensitas guncangan (MMI) di lokasi Anda, dilabeli sebagai perkiraan</li>
+          <li>Tingkat aktivitas gunung api PVMBG/MAGMA dan jaraknya dari lokasi Anda</li>
+          <li>Titik panas karhutla NASA FIRMS dengan umur deteksi yang jujur</li>
+          <li>Kualitas udara AQI/PM2.5, cuaca, prakiraan hujan, dan indeks UV</li>
+          <li>Notifikasi push per daerah dengan preferensi jenis, jam tenang, lokasi favorit, dan riwayat peringatan</li>
+          <li>Panduan darurat offline, checklist tas siaga, kontak keluarga, dan fasilitas terdekat</li>
+          <li>Sumber dan waktu pembaruan data selalu ditampilkan; data basi ditandai, bukan disamarkan</li>
+        </ul>
+        <p>
+          GeoSiaga membutuhkan JavaScript untuk menampilkan dasbor interaktif.
+          Aktifkan JavaScript, atau baca dokumentasi proyek di
+          <a href="https://github.com/arifrenggy/GeoSiaga">github.com/arifrenggy/GeoSiaga</a>.
+        </p>
+        <p>
+          GeoSiaga adalah alat bantu informasi dan bukan pengganti peringatan
+          resmi BMKG/BPBD. Dalam keadaan darurat, hubungi 112.
+        </p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

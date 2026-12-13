@@ -1,0 +1,5 @@
+# GeoSiaga — https://geosiaga-app.arifrenggy.site
+User-agent: *
+Allow: /
+
+Sitemap: https://geosiaga-app.arifrenggy.site/sitemap.xml

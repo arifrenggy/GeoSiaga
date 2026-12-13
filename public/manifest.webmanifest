@@ -1,7 +1,9 @@
 {
-  "name": "GeoSiaga - Pantauan Lingkungan Indonesia",
+  "name": "GeoSiaga — Gempa BMKG, Tsunami, Gunung Api, Karhutla & Kualitas Udara Indonesia",
   "short_name": "GeoSiaga",
-  "description": "Dashboard Real-time Kualitas Udara (AQI), Cuaca BMKG, Indeks UV & Gempa Bumi Indonesia",
+  "description": "Pantau gempa dan potensi tsunami BMKG, gunung api PVMBG/MAGMA, titik panas karhutla NASA FIRMS, kualitas udara AQI PM2.5, dan cuaca Indonesia dengan notifikasi push per daerah.",
+  "lang": "id",
+  "categories": ["utilities", "weather", "news"],
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0f1d",
