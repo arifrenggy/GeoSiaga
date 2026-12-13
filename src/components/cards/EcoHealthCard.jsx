@@ -2,6 +2,8 @@ import React from 'react';
 import { HeartPulse, Bike, Footprints, Baby, Wind, ShieldCheck } from 'lucide-react';
 import { calculateEcoHealthScore } from '../../utils/healthIndex';
 import { translations } from '../../utils/i18n';
+import { DataSourceBadge } from '../common/DataSourceBadge';
+import { combineMeta } from '../../utils/dataMeta.js';
 
 export function EcoHealthCard({ aqiData, weatherData, loading }) {
   const t = translations;
@@ -15,6 +17,20 @@ export function EcoHealthCard({ aqiData, weatherData, loading }) {
   const uvIndex = weatherData?.current?.uvIndex || 0;
 
   const health = calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25);
+  const meta = combineMeta([aqiData?.meta, weatherData?.meta].filter(Boolean), 'Open-Meteo (cuaca + kualitas udara)');
+  const dataTersedia = Boolean(aqiData?.current && weatherData?.current);
+
+  if (!dataTersedia && !loading) {
+    return (
+      <div className="flat-card" style={{ padding: '1.75rem', marginBottom: '1.5rem' }}>
+        <h2 style={{ fontSize: '1.1rem', fontWeight: '800', margin: '0 0 0.4rem 0', color: 'var(--text-main)' }}>{t.ecoTitle}</h2>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, fontWeight: '500' }}>
+          Skor belum dapat dihitung karena data cuaca atau kualitas udara belum berhasil dimuat.
+        </p>
+        <DataSourceBadge meta={meta} />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -169,7 +185,20 @@ export function EcoHealthCard({ aqiData, weatherData, loading }) {
           </div>
         </div>
 
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: '0.8rem', fontWeight: '800', color: 'var(--color-primary)' }}>
+            Kenapa skornya {health.score}? Komponen terlemah: {health.worstComponent.label} ({health.worstComponent.score}/100)
+          </summary>
+          <ul style={{ margin: '0.6rem 0 0 0', paddingLeft: '1.1rem', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', lineHeight: 1.6 }}>
+            {health.components.map((c) => (
+              <li key={c.key}>{c.label}: {c.score}/100 (bobot {Math.round(c.weight * 100)}%, {c.detail})</li>
+            ))}
+            <li>PM2.5 dipakai untuk estimasi ekuivalensi rokok pasif harian, bukan bobot skor.</li>
+          </ul>
+        </details>
+
       </div>
+      <DataSourceBadge meta={meta} />
     </div>
   );
 }

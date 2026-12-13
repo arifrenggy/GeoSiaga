@@ -101,6 +101,15 @@ export function calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25) {
     }
   };
 
+  // Rincian komponen untuk penjelasan skor di UI. Bobot sesuai rumus di atas;
+  // PM2.5 tidak masuk bobot skor, hanya untuk ekuivalensi rokok pasif.
+  const components = [
+    { key: 'aqi', label: 'Kualitas udara (AQI)', score: Math.round(aqiScore), weight: 0.5, detail: `AQI ${Math.round(safeAqi)}` },
+    { key: 'thermal', label: 'Kenyamanan suhu & kelembapan', score: Math.round(thermalScore), weight: 0.25, detail: `${safeTemp}°C, kelembapan ${safeHumidity}%` },
+    { key: 'uv', label: 'Radiasi UV', score: Math.round(uvScore), weight: 0.25, detail: `Indeks UV ${safeUv}` }
+  ];
+  const worstComponent = [...components].sort((a, b) => a.score - b.score)[0];
+
   return {
     score: boundedScore,
     category,
@@ -111,6 +120,8 @@ export function calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25) {
     activities,
     thermalScore,
     aqiScore,
-    uvScore
+    uvScore,
+    components,
+    worstComponent
   };
 }

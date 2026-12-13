@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sun, Moon, MapPin, RefreshCw, Compass, Bell, BellRing, Search, Calendar, Share2, ShieldAlert } from 'lucide-react';
 import { formatFullCurrentDate } from '../../utils/format';
+import { timezoneForLongitude } from '../../utils/timezone.js';
 import { i18n } from '../../utils/i18n';
 
 export function Header({
@@ -11,7 +12,7 @@ export function Header({
   isDark,
   onToggleDark,
   onRefresh,
-  lastUpdated,
+  sourceSummary,
   notificationsEnabled,
   onRequestNotification,
   onOpenShare,
@@ -85,7 +86,7 @@ export function Header({
                 color: 'var(--color-primary)'
               }}>
                 <Calendar size={12} strokeWidth={2.5} />
-                <span>{formatFullCurrentDate(lastUpdated)}</span>
+                <span>{formatFullCurrentDate(new Date(), timezoneForLongitude(location?.lon))}{sourceSummary ? ` • ${sourceSummary}` : ''}</span>
               </div>
             </div>
           </div>

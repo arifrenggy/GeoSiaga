@@ -1,50 +1,67 @@
 import { apiCache } from '../utils/apiCache.js';
+import { makeMeta, withMeta } from '../utils/dataMeta.js';
+import { timezoneForLongitude, parseNaiveLocalToEpoch } from '../utils/timezone.js';
+import { freshCached, staleFallback, validLatLon } from './shared.js';
+
+export const AQI_SOURCE = 'Open-Meteo (kualitas udara)';
+
+function numOrNull(value, digits = null) {
+  const n = Number(value);
+  if (value === null || value === undefined || !Number.isFinite(n)) return null;
+  return digits === null ? n : Math.round(n * 10 ** digits) / 10 ** digits;
+}
 
 export async function fetchAirQualityData(lat, lon, forceRefresh = false) {
-  const safeLat = Number(lat) || -6.2088;
-  const safeLon = Number(lon) || 106.8456;
+  const { lat: safeLat, lon: safeLon } = validLatLon(lat, lon);
   const cacheKey = `aqi_${safeLat.toFixed(3)}_${safeLon.toFixed(3)}`;
 
   if (!forceRefresh) {
-    const cached = apiCache.get(cacheKey);
+    const cached = freshCached(cacheKey, AQI_SOURCE);
     if (cached) return cached;
   }
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
-
   try {
-    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${safeLat}&longitude=${safeLon}&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust&hourly=us_aqi,pm2_5,pm10,carbon_monoxide,ozone&timezone=Asia%2FJakarta&forecast_days=3`;
-    
+    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${safeLat}&longitude=${safeLon}&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust&hourly=us_aqi,pm2_5,pm10,carbon_monoxide,ozone&timezone=auto&forecast_days=3`;
     const res = await fetch(url, {
-      headers: { 'Accept': 'application/json' },
-      signal: controller ? controller.signal : undefined
+      headers: { Accept: 'application/json' },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
     });
     if (!res.ok) throw new Error(`Open-Meteo Air Quality status: ${res.status}`);
     const data = await res.json();
+    const current = data?.current;
+    if (!current || numOrNull(current.us_aqi) === null) {
+      throw new Error('Open-Meteo tidak mengembalikan data kualitas udara saat ini');
+    }
 
+    const timezone = data.timezone || timezoneForLongitude(safeLon);
+    const observedEpoch = parseNaiveLocalToEpoch(current.time, data.utc_offset_seconds);
     const formatted = {
       current: {
-        aqi: Math.round(data.current?.us_aqi ?? 0),
-        pm25: Math.round((data.current?.pm2_5 ?? 0) * 10) / 10,
-        pm10: Math.round((data.current?.pm10 ?? 0) * 10) / 10,
-        co: Math.round(data.current?.carbon_monoxide ?? 0),
-        no2: Math.round((data.current?.nitrogen_dioxide ?? 0) * 10) / 10,
-        so2: Math.round((data.current?.sulphur_dioxide ?? 0) * 10) / 10,
-        o3: Math.round((data.current?.ozone ?? 0) * 10) / 10,
-        dust: Math.round((data.current?.dust ?? 0) * 10) / 10,
-        time: data.current?.time || new Date().toISOString()
+        aqi: Math.round(current.us_aqi),
+        pm25: numOrNull(current.pm2_5, 1),
+        pm10: numOrNull(current.pm10, 1),
+        co: numOrNull(current.carbon_monoxide, 0),
+        no2: numOrNull(current.nitrogen_dioxide, 1),
+        so2: numOrNull(current.sulphur_dioxide, 1),
+        o3: numOrNull(current.ozone, 1),
+        dust: numOrNull(current.dust, 1),
+        time: current.time || null
       },
-      hourly: data.hourly || null
+      hourly: data.hourly || null,
+      timezone,
+      utcOffsetSeconds: numOrNull(data.utc_offset_seconds)
     };
 
-    apiCache.set(cacheKey, formatted, 60 * 1000);
-    return formatted;
+    const result = withMeta(formatted, makeMeta({
+      source: AQI_SOURCE,
+      fetchedAt: new Date().toISOString(),
+      observedAt: observedEpoch ? new Date(observedEpoch).toISOString() : null,
+      timezone
+    }));
+    apiCache.set(cacheKey, result, 60 * 1000);
+    return result;
   } catch (error) {
-    // JUJUR: saat API gagal, kembalikan data cache lama (nyata) jika ada, atau null.
     console.warn('Gagal mengambil data kualitas udara Open-Meteo:', error.message);
-    return apiCache.get(cacheKey) || null;
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+    return staleFallback(cacheKey, AQI_SOURCE, error);
   }
 }

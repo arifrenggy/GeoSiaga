@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Activity, AlertTriangle, ShieldCheck, MapPin, Clock, ChevronDown, ChevronUp, List } from 'lucide-react';
 import { getEarthquakeColor } from '../../utils/aqi';
 import { translations } from '../../utils/i18n';
+import { DataSourceBadge } from '../common/DataSourceBadge';
 
 export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, loading }) {
   const [showList, setShowList] = useState(false);
@@ -18,7 +19,8 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           </div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0 }}>{t.quakeTitle}</h3>
         </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '500' }}>Tidak ada gempa signifikan saat ini.</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '500' }}>Data gempa terkini belum berhasil dimuat. Ini bukan berarti tidak ada gempa — coba muat ulang.</p>
+        <DataSourceBadge meta={recentQuakes?.meta} source="BMKG + USGS + EMSC" />
       </div>
     );
   }
@@ -101,7 +103,7 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           color: isMajor ? 'var(--color-accent)' : 'var(--color-secondary)'
         }}>
           {isMajor ? <AlertTriangle size={16} strokeWidth={2.5} /> : <ShieldCheck size={16} strokeWidth={2.5} />}
-          <span>{earthquake.potensi || t.noTsunami}</span>
+          <span>{earthquake.potensi || 'Potensi tsunami belum diketahui'}</span>
         </div>
 
         {recentQuakes.length > 0 && (
@@ -127,7 +129,8 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           {recentQuakes.map((q, idx) => {
             const color = getEarthquakeColor(q.magnitude);
             return (
-              <div
+              <button
+                type="button"
                 key={q.id || idx}
                 onClick={() => onFocusQuake && onFocusQuake(q)}
                 style={{
@@ -150,12 +153,13 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', marginLeft: '6px', fontWeight: '600' }}>{q.sumber || 'BMKG'}</span>
                 </div>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', whiteSpace: 'nowrap', fontWeight: '500' }}>{q.time}</span>
-              </div>
+              </button>
             );
           })}
         </div>
       )}
 
+      <DataSourceBadge data={earthquake} source="BMKG" />
     </div>
   );
 }

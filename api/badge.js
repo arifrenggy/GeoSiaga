@@ -4,13 +4,15 @@ export const config = {
 
 function escapeXml(str) {
   if (!str) return '';
+  // Potong dulu, baru escape, agar entitas XML tidak terpotong di tengah.
   return String(str)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .slice(0, 50)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-    .slice(0, 50); // ponytail: max 50 chars to prevent DoS
+    .replace(/'/g, '&apos;');
 }
 
 export default function handler(request) {
@@ -18,12 +20,13 @@ export default function handler(request) {
 
   const rawCity = searchParams.get('city') || 'Nusantara';
   const rawAqi = searchParams.get('aqi') || '42';
-  const rawStatus = searchParams.get('status') || 'Baik';
+  // Status diturunkan dari AQI, bukan teks bebas, agar badge tidak bisa
+  // menampilkan klaim "AQI 999 • Aman" bermerek GeoSiaga.
   const rawTemp = searchParams.get('temp') || '30';
 
   const city = escapeXml(rawCity);
   const aqiNum = Math.min(Math.max(parseInt(rawAqi, 10) || 0, 0), 999);
-  const aqiStatus = escapeXml(rawStatus);
+  const aqiStatus = aqiNum > 300 ? 'Berbahaya' : aqiNum > 200 ? 'Sangat Tidak Sehat' : aqiNum > 150 ? 'Tidak Sehat' : aqiNum > 100 ? 'Sensitif' : aqiNum > 50 ? 'Sedang' : 'Baik';
   const temp = Math.min(Math.max(parseInt(rawTemp, 10) || 0, -50), 60);
 
   let aqiColor = '#10b981'; // Baik

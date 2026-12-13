@@ -8,7 +8,7 @@ import { UvCard } from './components/cards/UvCard';
 import { VolcanoCard } from './components/cards/VolcanoCard';
 import { KarhutlaCard } from './components/cards/KarhutlaCard';
 import { fetchKarhutlaData } from './services/karhutla';
-import { refreshVolcanoStatuses } from './services/volcano';
+import { refreshVolcanoStatuses, getVolcanoMeta } from './services/volcano';
 import { Footer } from './components/common/Footer';
 import { WidgetEmbedView } from './components/embed/WidgetEmbedView';
 import { INDONESIA_CITIES } from './utils/cities';
@@ -22,6 +22,10 @@ import { fetchWeatherData } from './services/weather';
 import { fetchAirQualityData } from './services/airQuality';
 import { fetchLatestEarthquake, fetchAllEarthquakes } from './services/bmkg';
 import { i18n } from './utils/i18n';
+import { SourceStatusPanel } from './components/common/SourceStatusPanel';
+import { makeMeta, sourceStatus } from './utils/dataMeta.js';
+import { zoneLabel } from './utils/timezone.js';
+import { calculateDistance } from './utils/geo.js';
 import { Download, AlertTriangle, X, Loader2, WifiOff } from 'lucide-react';
 
 // Lazy load heavy components for peak initial load speed & performance
@@ -97,7 +101,9 @@ export function App() {
   const [latestEarthquake, setLatestEarthquake] = useState(null);
   const [recentEarthquakes, setRecentEarthquakes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [volcanoMeta, setVolcanoMeta] = useState(() => getVolcanoMeta());
+  const loadRequestRef = useRef(0);
+  const notificationsRef = useRef(false);
   const [alarmAktif, setAlarmAktif] = useState(false);
   const [alarmPesan, setAlarmPesan] = useState(null);
 
@@ -207,7 +213,7 @@ export function App() {
   // Dynamic SEO Title & Meta Tag Synchronization
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      const aqiStr = airQualityData?.current?.aqi ? `AQI ${airQualityData.current.aqi}` : 'Real-Time';
+      const aqiStr = airQualityData?.current?.aqi ? `AQI ${airQualityData.current.aqi}` : 'Data lingkungan';
       document.title = `GeoSiaga: ${location.name} • ${aqiStr} & Cuaca BMKG`;
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) {
@@ -240,7 +246,7 @@ export function App() {
     }
 
     if ('Notification' in window && Notification.permission === 'granted') {
-      setNotificationsEnabled(true);
+      setNotificationsEnabled(true); notificationsRef.current = true;
     }
 
     return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -262,7 +268,7 @@ export function App() {
     }
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
-      setNotificationsEnabled(true);
+      setNotificationsEnabled(true); notificationsRef.current = true;
       // Daftar ke server peringatan dini berbasis daerah (kota saat ini)
       const result = location?.name
         ? await registerDisasterPush(location)
@@ -291,7 +297,7 @@ export function App() {
         if (
           isNew &&
           quake.magnitude >= 5 &&
-          notificationsEnabled &&
+          notificationsRef.current &&
           'Notification' in window &&
           Notification.permission === 'granted'
         ) {
@@ -312,11 +318,13 @@ export function App() {
   useEffect(() => {
     loadEarthquakeData();
     // Status aktivitas gunung api real-time dari MAGMA ESDM (via /api/volcanoes)
-    refreshVolcanoStatuses().then(() => setVolcanoStatusTick((n) => n + 1));
+    refreshVolcanoStatuses().then((meta) => { setVolcanoMeta(meta); setVolcanoStatusTick((n) => n + 1); });
   }, []);
 
   // Load City-Specific Data (Weather, AQI, Karhutla) with Instant SWR Cache
   const loadData = async (force = false) => {
+    const requestId = ++loadRequestRef.current;
+    const masihBerlaku = () => loadRequestRef.current === requestId;
     // 1. Check synchronous cache first for instant 0ms UI render
     const safeLat = Number(location?.lat) || -6.1805;
     const safeLon = Number(location?.lon) || 106.8284;
@@ -326,17 +334,18 @@ export function App() {
     if (cachedWeather && cachedAqi && !force) {
       setWeatherData(cachedWeather);
       setAirQualityData(cachedAqi);
-      fetchKarhutlaData(location.lat, location.lon, cachedWeather, false).then(setKarhutlaData);
+      fetchKarhutlaData(location.lat, location.lon, cachedWeather, false).then((data) => { if (masihBerlaku()) setKarhutlaData(data); });
       setLoading(false);
       // Revalidate in background silently
       Promise.all([
         fetchWeatherData(location.lat, location.lon, true),
         fetchAirQualityData(location.lat, location.lon, true)
       ]).then(([freshWeather, freshAqi]) => {
+        if (!masihBerlaku()) return;
         if (freshWeather) setWeatherData(freshWeather);
         if (freshAqi) setAirQualityData(freshAqi);
-        fetchKarhutlaData(location.lat, location.lon, freshWeather, true).then(setKarhutlaData);
-        setLastUpdated(new Date());
+        fetchKarhutlaData(location.lat, location.lon, freshWeather || cachedWeather, true)
+          .then((data) => { if (masihBerlaku()) setKarhutlaData(data); });
       }).catch(() => {});
       return;
     }
@@ -349,14 +358,15 @@ export function App() {
         fetchAirQualityData(location.lat, location.lon, force)
       ]);
 
+      if (!masihBerlaku()) return;
       if (weather) setWeatherData(weather);
       if (aqi) setAirQualityData(aqi);
 
       const karhutla = await fetchKarhutlaData(location.lat, location.lon, weather, force);
+      if (!masihBerlaku()) return;
       setKarhutlaData(karhutla);
-      setLastUpdated(new Date());
 
-      if (notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
+      if (notificationsRef.current && 'Notification' in window && Notification.permission === 'granted') {
         if (aqi?.current?.aqi > 150) {
           new Notification('Peringatan Polusi Udara', {
             body: `AQI di ${location.name} mencapai ${aqi.current.aqi} (Tidak Sehat).`,
@@ -367,7 +377,7 @@ export function App() {
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
     } finally {
-      setLoading(false);
+      if (masihBerlaku()) setLoading(false);
     }
   };
 
@@ -377,7 +387,7 @@ export function App() {
       if (typeof document !== 'undefined' && document.hidden) return;
       loadData(true);
       loadEarthquakeData();
-      refreshVolcanoStatuses(true).then(() => setVolcanoStatusTick((n) => n + 1));
+      refreshVolcanoStatuses(true).then((meta) => { setVolcanoMeta(meta); setVolcanoStatusTick((n) => n + 1); });
     };
     const jam = setInterval(segarkan, 60 * 1000);
     const saatTerlihat = () => { if (typeof document !== 'undefined' && !document.hidden) segarkan(); };
@@ -451,6 +461,21 @@ export function App() {
   const isAqiAlert = currentAqi > 150;
   const isQuakeAlert = latestEarthquake && latestEarthquake.magnitude >= 5.5;
 
+  const sourceItems = [
+    { name: 'BMKG (gempa)', meta: latestEarthquake?.meta || recentEarthquakes?.meta || makeMeta({ source: 'BMKG', error: 'Belum dimuat' }) },
+    { name: 'PVMBG / MAGMA (gunung api)', meta: volcanoMeta },
+    { name: 'NASA FIRMS (titik panas)', meta: karhutlaData?.meta || makeMeta({ source: 'NASA FIRMS', error: 'Belum dimuat' }) },
+    { name: 'Open-Meteo (cuaca)', meta: weatherData?.meta || makeMeta({ source: 'Open-Meteo (cuaca)', error: 'Belum dimuat' }) },
+    { name: 'Open-Meteo (kualitas udara)', meta: airQualityData?.meta || makeMeta({ source: 'Open-Meteo (kualitas udara)', error: 'Belum dimuat' }) }
+  ];
+  const sumberTerganggu = sourceItems.filter((item) => sourceStatus(item.meta).code !== 'ok').length;
+  const sourceSummary = sumberTerganggu
+    ? `${sumberTerganggu} sumber data terganggu`
+    : 'semua sumber data segar';
+  const jarakGempaKm = latestEarthquake
+    ? Math.round(calculateDistance(location.lat, location.lon, latestEarthquake.lat, latestEarthquake.lon))
+    : null;
+
   if (isEmbedMode) {
     return (
       <WidgetEmbedView
@@ -498,7 +523,7 @@ export function App() {
         isDark={isDark}
         onToggleDark={toggleDarkMode}
         onRefresh={handleManualRefresh}
-        lastUpdated={lastUpdated}
+        sourceSummary={sourceSummary}
         notificationsEnabled={notificationsEnabled}
         onRequestNotification={handleRequestNotification}
         onOpenShare={() => setIsShareOpen(true)}
@@ -642,13 +667,15 @@ export function App() {
               </strong>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-main)', fontWeight: '600' }}>
                 {isAqiAlert
-                  ? `${t.alertAqiDesc} (AQI: ${currentAqi})`
-                  : `Gempa M ${latestEarthquake?.magnitude} terjadi di ${latestEarthquake?.wilayah}.`}
+                  ? `${t.alertAqiDesc} (AQI: ${currentAqi}, melewati ambang 150 — sumber Open-Meteo).`
+                  : `Gempa M ${latestEarthquake?.magnitude} terjadi di ${latestEarthquake?.wilayah}${jarakGempaKm !== null && Number.isFinite(jarakGempaKm) ? `, sekitar ${jarakGempaKm} km dari ${location.name}` : ''}. Peringatan tampil karena magnitudo ≥ 5,5 (sumber BMKG).`}
               </span>
             </div>
           </div>
         </div>
       )}
+
+      <SourceStatusPanel items={sourceItems} />
 
       {/* UNIQUE DIFFERENTIATOR: Eco-Health Hero Score & Outdoor Activity Matrix */}
       <EcoHealthCard
@@ -687,9 +714,9 @@ export function App() {
 
       {/* Row 2: UV + Hourly Chart */}
       <div className="dashboard-grid-2">
-        <UvCard uvIndex={weatherData?.current?.uvIndex || 0} loading={loading} />
+        <UvCard uvIndex={weatherData?.current?.uvIndex ?? 0} loading={loading} meta={weatherData?.meta} />
         <Suspense fallback={<ComponentSkeleton height="240px" label="Memuat Grafik Tren AQI..." />}>
-          <AqiChart hourlyData={airQualityData?.hourly} />
+          <AqiChart hourlyData={airQualityData?.hourly} timezone={zoneLabel(airQualityData?.timezone || airQualityData?.meta?.timezone)} />
         </Suspense>
       </div>
 

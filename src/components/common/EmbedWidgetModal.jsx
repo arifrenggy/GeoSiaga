@@ -17,17 +17,17 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
   if (!isOpen) return null;
 
   const cityName = location?.name || location?.city || 'Jakarta';
-  const aqiVal = airQualityData?.current?.aqi || 42;
-  const aqiInfo = getAqiInfo(aqiVal);
-  const temp = Math.round(weatherData?.current?.temperature || weatherData?.current?.temperature_2m || 30);
-  const weatherLabel = weatherData?.current?.weatherCodeInfo?.label || 'Cerah Berawan';
+  const aqiVal = Number.isFinite(airQualityData?.current?.aqi) ? airQualityData.current.aqi : null;
+  const aqiInfo = aqiVal === null ? { label: 'Belum tersedia' } : getAqiInfo(aqiVal);
+  const temp = Number.isFinite(weatherData?.current?.temp) ? weatherData.current.temp : null;
+  const weatherLabel = Number.isFinite(weatherData?.current?.weatherCode) ? 'Cuaca Open-Meteo' : 'Data belum tersedia';
 
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://geosiaga.vercel.app';
   
   // Web Iframe & Markdown Badge
   const iframeUrl = `${baseUrl}/?embed=true&city=${encodeURIComponent(cityName)}`;
   const iframeCode = `<iframe src="${iframeUrl}" width="340" height="190" frameborder="0" style="border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.1);" title="GeoSiaga Live Widget - ${cityName}"></iframe>`;
-  const badgeUrl = `${baseUrl}/api/badge?city=${encodeURIComponent(cityName)}&aqi=${aqiVal}&status=${encodeURIComponent(aqiInfo.label)}&temp=${temp}`;
+  const badgeUrl = aqiVal === null ? `${baseUrl}/api/badge?city=${encodeURIComponent(cityName)}` : `${baseUrl}/api/badge?city=${encodeURIComponent(cityName)}&aqi=${aqiVal}${temp === null ? '' : `&temp=${temp}`}`;
   const markdownBadge = `[![GeoSiaga AQI & Cuaca ${cityName}](${badgeUrl})](${baseUrl})`;
 
   const handleCopy = (text, type) => {
@@ -238,7 +238,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
 
         {/* Footer info */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.5rem', borderTop: 'var(--border-thick)', fontSize: '0.725rem', color: 'var(--text-muted)' }}>
-          <span>100% Gratis & Real-Time Open Data BMKG</span>
+          <span>Gratis • Data BMKG, PVMBG, NASA FIRMS & Open-Meteo</span>
           <button onClick={onClose} className="flat-btn-primary" style={{ padding: '5px 14px', fontSize: '0.775rem' }}>
             Selesai
           </button>

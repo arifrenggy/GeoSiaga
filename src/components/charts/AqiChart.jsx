@@ -4,7 +4,7 @@ import { Activity, TrendingUp, TrendingDown, Clock } from 'lucide-react';
 import { getAqiInfo } from '../../utils/aqi';
 import { translations } from '../../utils/i18n';
 
-export function AqiChart({ hourlyData }) {
+export function AqiChart({ hourlyData, timezone }) {
   const [metric, setMetric] = useState('aqi'); // 'aqi' | 'pm25'
   const t = translations;
 
@@ -18,15 +18,15 @@ export function AqiChart({ hourlyData }) {
 
   // Format 24-hour data
   const chartData = hourlyData.time.slice(0, 24).map((timeStr, index) => {
-    const d = new Date(timeStr);
-    const hour = d.getHours().toString().padStart(2, '0') + ':00';
+    // Waktu Open-Meteo adalah jam lokal lokasi; ambil jamnya apa adanya.
+    const hour = String(timeStr).slice(11, 13).padStart(2, '0') + ':00';
     const aqiVal = Math.round(hourlyData.us_aqi ? hourlyData.us_aqi[index] : 0);
     const pm25Val = Math.round((hourlyData.pm2_5 ? hourlyData.pm2_5[index] : 0) * 10) / 10;
     const aqiMeta = getAqiInfo(aqiVal);
 
     return {
       time: hour,
-      fullTime: `${hour} WIB`,
+      fullTime: `${hour}${timezone ? ` (${timezone})` : ''}`,
       aqi: aqiVal,
       pm25: pm25Val,
       label: aqiMeta.label,

@@ -141,11 +141,18 @@ async function serveStatic(pathname, req, res) {
   }
 }
 
+const MAX_BODY_BYTES = 64 * 1024;
 function readBody(req) {
   return new Promise((resolve) => {
     const chunks = [];
-    req.on('data', (c) => chunks.push(c));
-    req.on('end', () => resolve(Buffer.concat(chunks)));
+    let total = 0;
+    let terlaluBesar = false;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > MAX_BODY_BYTES) { terlaluBesar = true; return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(terlaluBesar ? null : Buffer.concat(chunks)));
     req.on('error', () => resolve(Buffer.alloc(0)));
   });
 }
@@ -153,6 +160,11 @@ function readBody(req) {
 async function handleApi(handler, req, res) {
   // Bangun Web Request standar dari IncomingMessage Node (termasuk body POST)
   const rawBody = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readBody(req) : undefined;
+  if (rawBody === null) {
+    res.writeHead(413, { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'Body permintaan terlalu besar.' }));
+    return;
+  }
   const request = new Request(`http://localhost:${PORT}${req.url}`, {
     method: req.method,
     headers: req.headers,
@@ -195,7 +207,7 @@ const server = http.createServer(async (req, res) => {
     console.error('[server] Error:', err.message);
     if (!res.headersSent) {
       res.writeHead(500, { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ error: err.message }));
+      res.end(JSON.stringify({ error: 'Terjadi kesalahan di server.' }));
     }
   }
 });

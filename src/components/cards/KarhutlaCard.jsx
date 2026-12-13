@@ -2,6 +2,7 @@ import React from 'react';
 import { Flame, Compass, ChevronRight, AlertTriangle, ShieldCheck, Wind } from 'lucide-react';
 import { getHazeStatus } from '../../utils/karhutla.js';
 import { translations } from '../../utils/i18n.js';
+import { DataSourceBadge } from '../common/DataSourceBadge.jsx';
 
 export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenModal, loading }) {
   const t = translations;
@@ -259,6 +260,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
         </button>
       </div>
 
+      <DataSourceBadge data={karhutlaData} source="NASA FIRMS" />
     </div>
   );
 }

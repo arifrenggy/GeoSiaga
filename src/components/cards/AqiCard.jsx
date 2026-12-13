@@ -2,6 +2,7 @@ import React from 'react';
 import { Wind } from 'lucide-react';
 import { getAqiInfo } from '../../utils/aqi';
 import { translations } from '../../utils/i18n';
+import { DataSourceBadge } from '../common/DataSourceBadge';
 
 export function AqiCard({ data, loading }) {
   const t = translations;
@@ -132,6 +133,7 @@ export function AqiCard({ data, loading }) {
         </div>
       </div>
 
+      <DataSourceBadge data={data} source="Open-Meteo (kualitas udara)" />
     </div>
   );
 }

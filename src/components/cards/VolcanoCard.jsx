@@ -2,10 +2,12 @@ import React from 'react';
 import { Flame, Compass, ChevronRight, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { getNearbyVolcanoes } from '../../services/volcano.js';
 import { translations } from '../../utils/i18n.js';
+import { DataSourceBadge } from '../common/DataSourceBadge.jsx';
 
 export function VolcanoCard({ location, onOpenModal, onFocusVolcano }) {
   const t = translations;
-  const { nearest, alertCount } = getNearbyVolcanoes(location?.lat, location?.lon);
+  const volcanoData = getNearbyVolcanoes(location?.lat, location?.lon);
+  const { nearest, alertCount } = volcanoData;
 
   if (!nearest) return null;
 
@@ -131,6 +133,7 @@ export function VolcanoCard({ location, onOpenModal, onFocusVolcano }) {
         </button>
       </div>
 
+      <DataSourceBadge data={volcanoData} source="PVMBG / MAGMA Indonesia (ESDM)" />
     </div>
   );
 }

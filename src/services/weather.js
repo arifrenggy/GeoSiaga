@@ -1,53 +1,71 @@
 import { apiCache } from '../utils/apiCache.js';
+import { makeMeta, withMeta } from '../utils/dataMeta.js';
+import { timezoneForLongitude, parseNaiveLocalToEpoch } from '../utils/timezone.js';
+import { freshCached, staleFallback, validLatLon } from './shared.js';
+
+export const WEATHER_SOURCE = 'Open-Meteo (cuaca)';
+
+function numOrNull(value) {
+  const n = Number(value);
+  return value === null || value === undefined || !Number.isFinite(n) ? null : n;
+}
 
 export async function fetchWeatherData(lat, lon, forceRefresh = false) {
-  const safeLat = Number(lat) || -6.2088;
-  const safeLon = Number(lon) || 106.8456;
+  const { lat: safeLat, lon: safeLon } = validLatLon(lat, lon);
   const cacheKey = `weather_${safeLat.toFixed(3)}_${safeLon.toFixed(3)}`;
 
   if (!forceRefresh) {
-    const cached = apiCache.get(cacheKey);
+    const cached = freshCached(cacheKey, WEATHER_SOURCE);
     if (cached) return cached;
   }
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
-
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${safeLat}&longitude=${safeLon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,uv_index&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&timezone=Asia%2FJakarta&forecast_days=7`;
-    
+    // timezone=auto: jam prakiraan mengikuti zona lokasi (WIB/WITA/WIT).
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${safeLat}&longitude=${safeLon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,uv_index&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&timezone=auto&forecast_days=7`;
     const res = await fetch(url, {
-      headers: { 'Accept': 'application/json' },
-      signal: controller ? controller.signal : undefined
+      headers: { Accept: 'application/json' },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
     });
     if (!res.ok) throw new Error(`Open-Meteo Weather status: ${res.status}`);
     const data = await res.json();
+    const current = data?.current;
+    // Respons 200 tanpa data inti bukan data nyata: jangan di-cache sebagai segar.
+    if (!current || numOrNull(current.temperature_2m) === null) {
+      throw new Error('Open-Meteo tidak mengembalikan data cuaca saat ini');
+    }
 
+    const timezone = data.timezone || timezoneForLongitude(safeLon);
+    const observedEpoch = parseNaiveLocalToEpoch(current.time, data.utc_offset_seconds);
     const formatted = {
       current: {
-        temp: Math.round(data.current?.temperature_2m ?? 0),
-        feelsLike: Math.round(data.current?.apparent_temperature ?? 0),
-        humidity: data.current?.relative_humidity_2m ?? 0,
-        precipitation: data.current?.precipitation ?? 0,
-        weatherCode: data.current?.weather_code ?? null,
-        windSpeed: data.current?.wind_speed_10m ?? 0,
-        windDirection: data.current?.wind_direction_10m ?? 0,
-        uvIndex: data.current?.uv_index ?? 0,
-        pressure: data.current?.surface_pressure ?? 0,
-        time: data.current?.time || new Date().toISOString()
+        temp: Math.round(current.temperature_2m),
+        feelsLike: numOrNull(current.apparent_temperature) === null ? null : Math.round(current.apparent_temperature),
+        humidity: numOrNull(current.relative_humidity_2m),
+        precipitation: numOrNull(current.precipitation),
+        weatherCode: numOrNull(current.weather_code),
+        windSpeed: numOrNull(current.wind_speed_10m),
+        windDirection: numOrNull(current.wind_direction_10m),
+        uvIndex: numOrNull(current.uv_index),
+        pressure: numOrNull(current.surface_pressure),
+        time: current.time || null
       },
       hourly: data.hourly || null,
-      daily: data.daily || null
+      daily: data.daily || null,
+      timezone,
+      utcOffsetSeconds: numOrNull(data.utc_offset_seconds)
     };
 
-    apiCache.set(cacheKey, formatted, 60 * 1000);
-    return formatted;
+    const result = withMeta(formatted, makeMeta({
+      source: WEATHER_SOURCE,
+      fetchedAt: new Date().toISOString(),
+      observedAt: observedEpoch ? new Date(observedEpoch).toISOString() : null,
+      timezone
+    }));
+    apiCache.set(cacheKey, result, 60 * 1000);
+    return result;
   } catch (error) {
-    // JUJUR: saat API gagal, kembalikan data cache lama (nyata) jika ada, atau null.
-    // Tidak ada lagi data cuaca PALSU.
+    // JUJUR: data terakhir dari cache ditandai stale, atau null. Tidak ada cuaca palsu.
     console.warn('Gagal mengambil data cuaca Open-Meteo:', error.message);
-    return apiCache.get(cacheKey) || null;
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+    return staleFallback(cacheKey, WEATHER_SOURCE, error);
   }
 }

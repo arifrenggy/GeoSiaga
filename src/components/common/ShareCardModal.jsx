@@ -19,6 +19,8 @@ import { getAqiInfo } from '../../utils/aqi.js';
 import { calculateEcoHealthScore } from '../../utils/healthIndex.js';
 import { getWeatherVisual } from '../../utils/weatherIcons.jsx';
 import { formatFullCurrentDate } from '../../utils/format.js';
+import { combineMeta, describeMeta } from '../../utils/dataMeta.js';
+import { timezoneForLongitude } from '../../utils/timezone.js';
 import { calculateFdrs, getHazeStatus } from '../../utils/karhutla.js';
 import { translations } from '../../utils/i18n.js';
 
@@ -43,7 +45,13 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
   const aqiInfo = getAqiInfo(aqi);
   const health = calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25);
   const weatherVisual = getWeatherVisual(weatherCode);
-  const dateFormatted = formatFullCurrentDate(new Date());
+  const zonaLokasi = weatherData?.timezone || airQualityData?.timezone || timezoneForLongitude(location?.lon);
+  const metaGabungan = combineMeta(
+    [weatherData?.meta, airQualityData?.meta, karhutlaData?.meta, latestEarthquake?.meta].filter(Boolean),
+    'BMKG, NASA FIRMS & Open-Meteo'
+  );
+  const sumberWaktu = describeMeta(metaGabungan);
+  const dateFormatted = formatFullCurrentDate(metaGabungan.fetchedAt || new Date(), zonaLokasi);
 
   // Gunakan data karhutla real-time yang tersedia; tanpa data -> tampilan jujur (tidak ada titik api)
   const activeKarhutla = karhutlaData || null;
@@ -57,7 +65,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
   const hazeStatusText = isHazeActive ? '⚠️ Terpapar Asap Karhutla' : '🟢 Bebas Asap';
   const quakeText = latestEarthquake ? `• Gempa Terkini: M ${latestEarthquake.magnitude} (${latestEarthquake.wilayah})\n` : '';
   const cigsCount = health.cigs ?? health.cigarettesEquivalent ?? 0;
-  const shareText = `📍 Laporan Lingkungan & Cuaca Real-Time: ${locationName}\n🌱 Kualitas Udara: AQI ${aqi} (${health.category})\n🚬 Paparan Rokok: ${cigsCount} btg/hari\n🌡️ Cuaca: ${temp}°C • ${weatherVisual.label || 'Cerah'}\n⚠️ Status Asap: ${hazeStatusText}\n${quakeText}\nPantau selengkapnya di GeoSiaga: https://geosiaga.vercel.app`;
+  const shareText = `📍 Laporan Lingkungan & Cuaca: ${locationName}\n🕐 ${dateFormatted}\nℹ️ ${sumberWaktu}\n🌱 Kualitas Udara: AQI ${aqi} (${health.category})\n🚬 Paparan Rokok: ${cigsCount} btg/hari\n🌡️ Cuaca: ${temp}°C • ${weatherVisual.label || 'Cerah'}\n⚠️ Status Asap: ${hazeStatusText}\n${quakeText}\nPantau selengkapnya di GeoSiaga: https://geosiaga.vercel.app`;
 
   // Draw 9:16 high quality story infographic on HTML5 canvas (1080 x 1920)
   const generateCanvasImage = () => {
@@ -130,7 +138,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
 
       ctx.fillStyle = '#64748B';
       ctx.font = '700 30px "Outfit", sans-serif';
-      ctx.fillText('Laporan Lingkungan & Cuaca Real-Time', 80, 185);
+      ctx.fillText('Laporan Lingkungan & Cuaca', 80, 185);
 
       // Location Hero Card
       drawCard(80, 225, 920, 220, '#FFFFFF', '#E2E8F0');
@@ -320,7 +328,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
         ctx.fillStyle = '#64748B';
         ctx.font = '600 22px "Outfit", sans-serif';
         const depthStr = latestEarthquake.depth || latestEarthquake.kedalaman || '-';
-        const quakeDetails = `${t.depth}: ${depthStr} • ${latestEarthquake.potensi || 'Tidak berpotensi tsunami'}`;
+        const quakeDetails = `${t.depth}: ${depthStr} • ${latestEarthquake.potensi || 'Potensi tsunami belum diketahui'}`;
         drawWrappedText(quakeDetails, 295, Math.max(1645, nextY + 8), 665, 30, 2);
       } else {
         drawCard(80, 1465, 920, 245, '#FFFFFF', '#E2E8F0');
@@ -346,7 +354,9 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
 
       ctx.fillStyle = '#64748B';
       ctx.font = '600 24px "Outfit", sans-serif';
-      ctx.fillText('Data Resmi BMKG, PVMBG & NASA • Dipantau Secara Real-Time', 540, 1825);
+      ctx.font = '600 22px "Outfit", sans-serif';
+      ctx.fillText(sumberWaktu, 540, 1825);
+      if (metaGabungan.stale) ctx.fillText('Sebagian data adalah data lama — periksa aplikasi untuk kondisi terbaru.', 540, 1865);
 
       ctx.textAlign = 'left';
 
@@ -506,7 +516,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                   GeoSiaga
                 </h4>
                 <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '2px 0 0 0', fontWeight: '700', fontFamily: 'Outfit, sans-serif' }}>
-                  Laporan Lingkungan & Cuaca Real-Time
+                  Laporan Lingkungan & Cuaca
                 </p>
               </div>
 
@@ -527,6 +537,9 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                 <span style={{ fontSize: '0.725rem', color: '#059669', fontWeight: '700', fontFamily: 'Outfit, sans-serif', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <Calendar size={13} /> {dateFormatted}
                 </span>
+                <div style={{ fontSize: '0.68rem', color: metaGabungan.stale ? '#b45309' : '#64748B', fontWeight: '600', marginTop: '3px', fontFamily: 'Outfit, sans-serif' }}>
+                  {sumberWaktu}{metaGabungan.stale ? ' — sebagian data lama' : ''}
+                </div>
               </div>
 
               {/* 2. Eco-Health Composite Score Card */}
@@ -722,7 +735,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                         {latestEarthquake.wilayah}
                       </div>
                       <div style={{ fontSize: '0.68rem', color: '#64748B', fontWeight: '600', marginTop: '2px', fontFamily: 'Outfit, sans-serif' }}>
-                        {t.depth}: {depthStr} • {latestEarthquake.potensi || 'Tidak berpotensi tsunami'}
+                        {t.depth}: {depthStr} • {latestEarthquake.potensi || 'Potensi tsunami belum diketahui'}
                       </div>
                     </div>
                   </div>
@@ -753,7 +766,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                   geosiaga.vercel.app
                 </div>
                 <div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: '600', marginTop: '1px', fontFamily: 'Outfit, sans-serif' }}>
-                  Data Resmi BMKG, PVMBG & NASA • Dipantau Secara Real-Time
+                  {sumberWaktu}
                 </div>
               </div>
 

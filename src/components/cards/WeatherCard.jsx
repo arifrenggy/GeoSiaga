@@ -2,6 +2,7 @@ import React from 'react';
 import { Droplets, Wind, Gauge } from 'lucide-react';
 import { getWeatherVisual } from '../../utils/weatherIcons';
 import { translations } from '../../utils/i18n';
+import { DataSourceBadge } from '../common/DataSourceBadge';
 
 export function WeatherCard({ data, locationName, loading }) {
   const t = translations;
@@ -9,7 +10,8 @@ export function WeatherCard({ data, locationName, loading }) {
   
 
   const current = data?.current || {};
-  const visual = getWeatherVisual(current.weatherCode || 0);
+  const adaData = Number.isFinite(current.temp);
+  const visual = adaData && Number.isFinite(current.weatherCode) ? getWeatherVisual(current.weatherCode) : { icon: getWeatherVisual(3).icon, label: 'Belum tersedia', bg: 'var(--bg-muted)', color: 'var(--text-muted)' };
   const CurrentIcon = visual.icon;
 
   return (
@@ -55,11 +57,11 @@ export function WeatherCard({ data, locationName, loading }) {
             color: 'var(--text-main)',
             letterSpacing: '-0.04em'
           }}>
-            {current.temp}°C
+            {adaData ? `${current.temp}°C` : '--°C'}
           </div>
           <div>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>{t.feelsLike}</span>
-            <strong style={{ fontSize: '1.05rem', color: 'var(--text-main)', fontWeight: '800' }}>{current.feelsLike}°C</strong>
+            <strong style={{ fontSize: '1.05rem', color: 'var(--text-main)', fontWeight: '800' }}>{Number.isFinite(current.feelsLike) ? `${current.feelsLike}°C` : '--°C'}</strong>
           </div>
         </div>
 
@@ -79,7 +81,7 @@ export function WeatherCard({ data, locationName, loading }) {
 
       {/* Summary */}
       <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 1.25rem 0', fontWeight: '500' }}>
-        Kondisi cuaca di {locationName.replace(' (GPS)', '')} terpantau {visual.label.toLowerCase()}.
+        {adaData ? `Kondisi cuaca di ${String(locationName || 'lokasi Anda').replace(' (GPS)', '')} terpantau ${visual.label.toLowerCase()}.` : 'Data cuaca belum berhasil dimuat dari sumber.'}
       </p>
 
       {/* Weather Metrics */}
@@ -88,7 +90,7 @@ export function WeatherCard({ data, locationName, loading }) {
           <Droplets size={17} color="var(--color-primary)" strokeWidth={2.5} style={{ flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>{t.humidity}</span>
-            <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{current.humidity}%</strong>
+            <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{Number.isFinite(current.humidity) ? `${current.humidity}%` : '--%'}</strong>
           </div>
         </div>
 
@@ -96,7 +98,7 @@ export function WeatherCard({ data, locationName, loading }) {
           <Wind size={17} color="var(--color-secondary)" strokeWidth={2.5} style={{ flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>{t.windSpeed}</span>
-            <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{current.windSpeed} km/j</strong>
+            <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{Number.isFinite(current.windSpeed) ? `${current.windSpeed} km/j` : '-- km/j'}</strong>
           </div>
         </div>
 
@@ -104,11 +106,12 @@ export function WeatherCard({ data, locationName, loading }) {
           <Gauge size={17} color="var(--color-accent)" strokeWidth={2.5} style={{ flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>{t.pressure}</span>
-            <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{Math.round(current.pressure || 1012)} hPa</strong>
+            <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{Number.isFinite(current.pressure) ? `${Math.round(current.pressure)} hPa` : '-- hPa'}</strong>
           </div>
         </div>
       </div>
 
+      <DataSourceBadge data={data} source="Open-Meteo (cuaca)" />
     </div>
   );
 }

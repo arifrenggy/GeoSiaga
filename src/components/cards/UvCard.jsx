@@ -2,8 +2,9 @@ import React from 'react';
 import { SunMedium } from 'lucide-react';
 import { getUvInfo } from '../../utils/aqi';
 import { translations } from '../../utils/i18n';
+import { DataSourceBadge } from '../common/DataSourceBadge';
 
-export function UvCard({ uvIndex, loading }) {
+export function UvCard({ uvIndex, loading, meta }) {
   const t = translations;
 
   
@@ -33,6 +34,7 @@ export function UvCard({ uvIndex, loading }) {
       <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginTop: '0.85rem', margin: 0, paddingTop: '0.85rem', borderTop: 'var(--border-thick)', fontWeight: '500' }}>
         {uvInfo.advice}
       </p>
+      <DataSourceBadge meta={meta} source="Open-Meteo (cuaca)" />
     </div>
   );
 }

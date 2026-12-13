@@ -8,17 +8,21 @@ export default function handler(request) {
   try {
     const { searchParams } = new URL(request.url);
 
-    // Extract query parameters with smart fallbacks
-    const city = searchParams.get('city') || 'Nusantara';
-    const province = searchParams.get('province') || 'Indonesia';
-    const aqi = searchParams.get('aqi') || '42';
-    const aqiStatus = searchParams.get('status') || 'Baik';
-    const temp = searchParams.get('temp') || '30';
-    const weather = searchParams.get('weather') || 'Cerah Berawan';
-    const quake = searchParams.get('quake') || 'M 4.9 (BMKG)';
+    // Tanpa parameter, jangan mengarang angka: tampilkan pratinjau generik.
+    const bersih = (v, max = 50) => String(v || '').replace(/[\u0000-\u001f]/g, '').slice(0, max);
+    const city = bersih(searchParams.get('city')) || 'Nusantara';
+    const province = bersih(searchParams.get('province')) || 'Indonesia';
+    const aqiParam = searchParams.get('aqi');
+    const aqiNumRaw = aqiParam === null ? null : Math.min(999, Math.max(0, parseInt(aqiParam, 10) || 0));
+    const aqi = aqiNumRaw === null ? '--' : String(aqiNumRaw);
+    const aqiStatus = aqiNumRaw === null ? 'Buka aplikasi' : aqiNumRaw > 300 ? 'Berbahaya' : aqiNumRaw > 200 ? 'Sangat Tidak Sehat' : aqiNumRaw > 150 ? 'Tidak Sehat' : aqiNumRaw > 100 ? 'Sensitif' : aqiNumRaw > 50 ? 'Sedang' : 'Baik';
+    const tempParam = searchParams.get('temp');
+    const temp = tempParam === null ? '--' : String(Math.min(60, Math.max(-50, parseInt(tempParam, 10) || 0)));
+    const weather = bersih(searchParams.get('weather'), 40) || 'Data terbaru di aplikasi';
+    const quake = bersih(searchParams.get('quake'), 60) || 'cek data BMKG di aplikasi';
 
     // Dynamic AQI badge color
-    const aqiNum = parseInt(aqi, 10) || 0;
+    const aqiNum = aqiNumRaw || 0;
     let aqiBg = '#10b981'; // Good (Green)
     let aqiTextColor = '#ffffff';
 
@@ -85,7 +89,7 @@ export default function handler(request) {
                   GeoSiaga
                 </span>
                 <span style={{ fontSize: '14px', color: '#94a3b8', fontWeight: '600' }}>
-                  Dashboard Pantauan Lingkungan Real-Time
+                  Dashboard Pantauan Lingkungan & Bencana
                 </span>
               </div>
             </div>
@@ -111,7 +115,7 @@ export default function handler(request) {
                 }}
               />
               <span style={{ fontSize: '15px', fontWeight: '700', color: '#10b981' }}>
-                LIVE DATA
+                PRATINJAU TAUTAN
               </span>
             </div>
           </div>
@@ -159,7 +163,7 @@ export default function handler(request) {
                   fontWeight: '500',
                 }}
               >
-                Pantau AQI, Cuaca BMKG, Seismik Gempa, Erupsi PVMBG & Titik Panas Karhutla
+                Pantau AQI, cuaca, gempa BMKG, erupsi PVMBG & titik panas karhutla
               </p>
             </div>
 
@@ -214,7 +218,7 @@ export default function handler(request) {
                 }}
               >
                 <span style={{ fontSize: '14px', color: '#94a3b8', fontWeight: '700' }}>
-                  CUACA BMKG
+                  CUACA
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', margin: '6px 0' }}>
                   <span style={{ fontSize: '48px', fontWeight: '900', color: '#38bdf8' }}>
@@ -253,7 +257,7 @@ export default function handler(request) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '16px' }}>🔴</span>
               <span style={{ fontSize: '15px', color: '#f87171', fontWeight: '700' }}>
-                Auto-Gempa: {quake}
+                Gempa: {quake}
               </span>
             </div>
 

@@ -26,7 +26,8 @@ export function calculateDistance(lat1, lon1, lat2, lon2) {
   const nLat2 = Number(lat2);
   const nLon2 = Number(lon2);
 
-  if (isNaN(nLat1) || isNaN(nLon1) || isNaN(nLat2) || isNaN(nLon2)) return 0;
+  // Koordinat tidak valid bukan "0 km dari Anda".
+  if (![nLat1, nLon1, nLat2, nLon2].every(Number.isFinite)) return Infinity;
 
   const R = 6371; // Radius bumi dalam KM
   const dLat = ((nLat2 - nLat1) * Math.PI) / 180;
@@ -37,8 +38,8 @@ export function calculateDistance(lat1, lon1, lat2, lon2) {
       Math.cos((nLat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c);
+  const c = 2 * Math.atan2(Math.sqrt(Math.min(1, a)), Math.sqrt(Math.max(0, 1 - a)));
+  return Math.round(R * c * 10) / 10;
 }
 
 export const INDONESIA_BOUNDS = {
@@ -52,7 +53,12 @@ export const INDONESIA_BOUNDS = {
  * Gratis; panggilan dibatasi per ketentuan pemakaian Nominatim (low volume OK).
  * @returns {Promise<{name: string, detail: string}|null>}
  */
+const reverseGeocodeCache = new Map();
+
 export async function reverseGeocode(lat, lon) {
+  // Cache per ~100 m: kurangi pengiriman GPS presisi berulang ke Nominatim.
+  const cacheKey = `${Number(lat).toFixed(3)},${Number(lon).toFixed(3)}`;
+  if (reverseGeocodeCache.has(cacheKey)) return reverseGeocodeCache.get(cacheKey);
   try {
     const url =
       'https://nominatim.openstreetmap.org/reverse?format=jsonv2' +
@@ -71,7 +77,9 @@ export async function reverseGeocode(lat, lon) {
     const detail = [addr.village || addr.town || addr.city, addr.municipality, addr.region || addr.state]
       .filter(Boolean).filter((x, i, a) => a.indexOf(x) === i)
       .join(', ');
-    return { name: village, detail: detail || data?.display_name || village };
+    const result = { name: village, detail: detail || data?.display_name || village };
+    reverseGeocodeCache.set(cacheKey, result);
+    return result;
   } catch {
     return null; // jaringan buruk / timeout: pemanggil pakai fallback
   }

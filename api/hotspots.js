@@ -42,7 +42,7 @@ async function inti(request) {
       SOURCES.map(async (src) => {
         const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${MAP_KEY}/${src.id}/${BBOX}/${DAYS}`;
         try {
-          const r = await fetch(url, { headers: { 'Accept': 'text/csv' } });
+          const r = await fetch(url, { headers: { 'Accept': 'text/csv' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
           if (!r.ok) return { ...src, ok: false, error: `status ${r.status}`, rows: [] };
           const csv = await r.text();
           return { ...src, ok: true, rows: parseFirmsCsv(csv) };
@@ -52,14 +52,17 @@ async function inti(request) {
       })
     );
 
-    const aktif = results.filter((r) => r.ok && r.rows.length > 0);
+    // Sumber yang menjawab dengan 0 deteksi adalah SUKSES ("tidak ada titik
+    // panas"), bukan kegagalan. Kegagalan hanya bila semua sumber error.
+    const aktif = results.filter((r) => r.ok);
     if (aktif.length === 0) {
-      const alasan = results.map((r) => `${r.label}: ${r.error || 'tidak ada deteksi'}`).join('; ');
+      const alasan = results.map((r) => `${r.label}: ${r.error || 'gagal'}`).join('; ');
       return json(
-        { available: false, error: `NASA FIRMS tidak mengembalikan data (${alasan})` },
+        { available: false, stale: false, source: 'NASA FIRMS', fetchedAt: null, error: `NASA FIRMS tidak dapat dihubungi (${alasan})` },
         502
       );
     }
+    const partial = aktif.length < results.length;
 
     // Gabungkan semua sumber, buang duplikat titik yang sama dari satelit berbeda
     const mentah = aktif.flatMap((r) => r.rows);
@@ -79,11 +82,14 @@ async function inti(request) {
     return json(
       {
         available: true,
+        stale: false,
+        partial,
         source: aktif.map((r) => r.label).join(' + '),
         sourceUrl: 'https://firms.modaps.eosdis.nasa.gov/',
         fetchedAt: new Date().toISOString(),
         v: 2,
-        totalDetected: mentah.length,
+        totalDetected: compact.rows.length,
+        totalMentah: mentah.length,
         days: DAYS,
         jumlah: hotspots.length,
         perKeyakinan: {
@@ -192,6 +198,7 @@ function json(body, status = 200, cacheControl = 'no-store') {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
       'Cache-Control': cacheControl
     }
   });
@@ -226,6 +233,12 @@ async function bacaDisk() {
 }
 
 export default async function handler(request) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS' } });
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return json({ available: false, error: 'Metode tidak didukung' }, 405);
+  }
   if (mem.payload && Date.now() - mem.at < CACHE_MS) {
     return json(mem.payload, 200, CACHE_HEADER);
   }
@@ -246,8 +259,8 @@ export default async function handler(request) {
     return json(body, 200, CACHE_HEADER);
   }
 
-  // Sumber gagal: sajikan hasil terakhir yang tersimpan, tandai sebagai data lama
-  const cadangan = await bacaDisk();
+  // Sumber gagal: sajikan hasil terakhir (memori dulu, lalu disk), tandai data lama
+  const cadangan = mem.payload || await bacaDisk();
   if (cadangan) {
     return json(
       { ...cadangan, stale: true, catatan: 'Sumber sedang tidak dapat dihubungi, menampilkan data terakhir yang tersimpan.' },

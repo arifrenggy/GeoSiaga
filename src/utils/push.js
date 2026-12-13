@@ -4,7 +4,7 @@
  * supaya server hanya menyiram peringatan yang relevan dengan daerahnya.
  */
 
-function urlBase64ToUint8Array(base64String) {
+export function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = atob(base64);
@@ -13,9 +13,26 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+/** Bandingkan kunci VAPID server (base64url) dengan applicationServerKey subscription. */
+export function isSameApplicationServerKey(subscription, publicKey) {
+  try {
+    const current = subscription?.options?.applicationServerKey;
+    if (!current || !publicKey) return false;
+    const expected = urlBase64ToUint8Array(publicKey);
+    const actual = new Uint8Array(current);
+    if (actual.length !== expected.length) return false;
+    return actual.every((byte, i) => byte === expected[i]);
+  } catch {
+    return false;
+  }
+}
+
 async function getServerPublicKey() {
   try {
-    const res = await fetch('/api/push/public-key');
+    const res = await fetch('/api/push/public-key', {
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
+    });
+    if (!res.ok) return null;
     const data = await res.json();
     return data.publicKey || null;
   } catch {
@@ -32,7 +49,7 @@ export async function registerDisasterPush(city) {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
     return { ok: false, reason: 'unsupported' };
   }
-  if (!city || typeof city.lat !== 'number' || typeof city.lon !== 'number') {
+  if (!city || !Number.isFinite(city.lat) || !Number.isFinite(city.lon)) {
     return { ok: false, reason: 'no-city' };
   }
 
@@ -47,13 +64,10 @@ export async function registerDisasterPush(city) {
 
     let sub = await registration.pushManager.getSubscription();
 
-    // Jika kunci server berganti, daftar ulang dengan kunci baru
-    if (sub) {
-      const currentKey = btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey)));
-      if (currentKey !== btoa(publicKey)) {
-        await sub.unsubscribe();
-        sub = null;
-      }
+    // Hanya daftar ulang bila kunci server benar-benar berganti.
+    if (sub && !isSameApplicationServerKey(sub, publicKey)) {
+      await sub.unsubscribe();
+      sub = null;
     }
 
     if (!sub) {
@@ -69,7 +83,8 @@ export async function registerDisasterPush(city) {
       body: JSON.stringify({
         subscription: sub.toJSON(),
         city: { name: city.name, province: city.province || '', lat: city.lat, lon: city.lon }
-      })
+      }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
     });
     if (!res.ok) return { ok: false, reason: 'server-error' };
     return { ok: true };

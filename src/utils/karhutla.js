@@ -4,6 +4,13 @@ import { calculateDistance } from './geo.js';
  * Kategori Tingkat Kemudahan Terjadinya Kebakaran (FDRS - BMKG Standard)
  */
 export const FDRS_LEVELS = {
+  UNKNOWN: {
+    code: 'TIDAK_DIKETAHUI',
+    label: 'Tidak Diketahui',
+    desc: 'Data cuaca untuk estimasi kerawanan belum tersedia, jadi tingkat kerawanan belum dapat dinilai.',
+    color: '#64748b',
+    bg: '#f1f5f9'
+  },
   LOW: {
     code: 'AMAN',
     label: 'Aman / Rendah',
@@ -42,13 +49,15 @@ export const FDRS_LEVELS = {
  * (data FDRS BMKG tidak tersedia secara publik per-kota). Akurasi indikatif.
  */
 export function calculateFdrs(weatherData) {
-  if (!weatherData?.current) return FDRS_LEVELS.LOW;
+  // Tanpa data cuaca, kerawanan tidak boleh dinyatakan "Aman".
+  if (!weatherData?.current) return FDRS_LEVELS.UNKNOWN;
 
   const current = weatherData.current;
-  const temp = Number(current.temp ?? current.temperature ?? current.temperature_2m ?? 30);
-  const humidity = Number(current.humidity ?? current.relative_humidity_2m ?? 75);
-  const windSpeed = Number(current.windSpeed ?? current.wind_speed_10m ?? 10);
+  const temp = Number(current.temp ?? current.temperature ?? current.temperature_2m);
+  const humidity = Number(current.humidity ?? current.relative_humidity_2m);
+  const windSpeed = Number(current.windSpeed ?? current.wind_speed_10m ?? 0);
   const precip = Number(current.precipitation ?? current.precip ?? 0);
+  if (!Number.isFinite(temp) || !Number.isFinite(humidity)) return FDRS_LEVELS.UNKNOWN;
 
   let score = 0;
 
@@ -95,11 +104,12 @@ export function formatHotspotLabel(lat, lon) {
 export function getNearbyHotspots(hotspots, userLat, userLon, maxRadiusKm = 400) {
   const list = Array.isArray(hotspots) ? hotspots : [];
 
-  if (!userLat || !userLon || list.length === 0) {
-    return { nearest: null, nearbyList: [], allHotspots: [], totalInIndo: 0 };
+  if (!Number.isFinite(Number(userLat)) || !Number.isFinite(Number(userLon)) || list.length === 0) {
+    return { nearest: null, nearbyList: [], allHotspots: [], totalInIndo: list.length };
   }
 
   const withDist = list
+    .filter((h) => Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lon)))
     .map((h) => ({
       ...h,
       locationLabel: formatHotspotLabel(h.lat, h.lon),

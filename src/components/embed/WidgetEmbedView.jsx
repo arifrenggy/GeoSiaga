@@ -1,16 +1,20 @@
 import React from 'react';
 import { ExternalLink, Wind, Droplets } from 'lucide-react';
 import { getAqiInfo } from '../../utils/aqi';
+import { getWeatherVisual } from '../../utils/weatherIcons';
+import { describeMeta } from '../../utils/dataMeta';
 
 export function WidgetEmbedView({ location, weatherData, airQualityData, loading, onRefresh }) {
   const cityName = location?.name || 'DKI Jakarta';
-  const aqiVal = airQualityData?.current?.aqi || 42;
-  const aqiInfo = getAqiInfo(aqiVal);
-  const temp = Math.round(weatherData?.current?.temperature || weatherData?.current?.temperature_2m || 30);
-  const weatherLabel = weatherData?.current?.weatherCodeInfo?.label || 'Cerah Berawan';
-  const humidity = weatherData?.current?.relative_humidity_2m || 75;
-  const windSpeed = Math.round(weatherData?.current?.wind_speed_10m || 12);
-  const pm25 = airQualityData?.current?.pm25 || 15;
+  const aqiVal = Number.isFinite(airQualityData?.current?.aqi) ? airQualityData.current.aqi : null;
+  const aqiInfo = aqiVal === null ? null : getAqiInfo(aqiVal);
+  const temp = Number.isFinite(weatherData?.current?.temp) ? weatherData.current.temp : null;
+  const weatherLabel = Number.isFinite(weatherData?.current?.weatherCode)
+    ? getWeatherVisual(weatherData.current.weatherCode).label
+    : 'Data cuaca belum tersedia';
+  const humidity = Number.isFinite(weatherData?.current?.humidity) ? weatherData.current.humidity : null;
+  const windSpeed = Number.isFinite(weatherData?.current?.windSpeed) ? Math.round(weatherData.current.windSpeed) : null;
+  const sumber = describeMeta(weatherData?.meta || airQualityData?.meta);
 
   const appUrl = typeof window !== 'undefined' 
     ? `${window.location.origin}/?city=${encodeURIComponent(cityName)}` 
@@ -71,16 +75,16 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
             fontSize: '0.7rem',
             padding: '2px 8px',
             borderRadius: '999px',
-            backgroundColor: aqiInfo.bg,
-            color: aqiInfo.color,
+            backgroundColor: aqiInfo?.bg || 'var(--bg-muted, #f1f5f9)',
+            color: aqiInfo?.color || 'var(--text-muted, #64748b)',
             fontWeight: '800',
-            border: `1px solid ${aqiInfo.color}33`,
+            border: `1px solid ${aqiInfo?.color || '#94a3b8'}33`,
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px'
           }}
         >
-          AQI {aqiVal} ({aqiInfo.label})
+          {aqiVal === null ? 'AQI belum tersedia' : `AQI ${aqiVal} (${aqiInfo.label})`}
         </span>
       </div>
 
@@ -99,7 +103,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
         {/* Left: Temp & Weather Condition */}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
           <span style={{ fontSize: '1.45rem', fontWeight: '900', lineHeight: 1 }}>
-            {temp}°C
+            {temp === null ? '--°C' : `${temp}°C`}
           </span>
           <span
             style={{
@@ -120,11 +124,11 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
         <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <Droplets size={12} color="#0284c7" />
-            <span style={{ fontWeight: '700' }}>{humidity}%</span>
+            <span style={{ fontWeight: '700' }}>{humidity === null ? '--%' : `${humidity}%`}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <Wind size={12} color="#10b981" />
-            <span style={{ fontWeight: '700' }}>{windSpeed} km/h</span>
+            <span style={{ fontWeight: '700' }}>{windSpeed === null ? '-- km/h' : `${windSpeed} km/h`}</span>
           </div>
         </div>
       </div>
@@ -139,7 +143,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
           color: 'var(--text-muted, #64748b)'
         }}
       >
-        <span>Data: BMKG & Open-Meteo</span>
+        <span>{sumber}</span>
         <a
           href={appUrl}
           target="_blank"

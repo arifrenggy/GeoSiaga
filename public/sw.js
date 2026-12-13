@@ -1,4 +1,6 @@
-const CACHE_NAME = 'geosiaga-v112-fix-search';
+const CACHE_NAME = 'geosiaga-v113-kepercayaan-data';
+const TILE_CACHE = 'geosiaga-tiles-v1';
+const TILE_CACHE_MAX = 300;
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -18,7 +20,7 @@ self.addEventListener('activate', (e) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((k) => {
-          if (k !== CACHE_NAME) {
+          if (k !== CACHE_NAME && k !== TILE_CACHE) {
             console.log('[SW] Cleared old cache:', k);
             return caches.delete(k);
           }
@@ -54,39 +56,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. OpenStreetMap Tiles: Network First with Cache Fallback for 100% reliable live tiles
+  // 2. Ubin peta: cache terpisah dengan batas jumlah agar tidak membengkak.
   if (url.hostname.includes('tile.openstreetmap.org')) {
     event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && (response.status === 200 || response.type === 'opaque')) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+      caches.open(TILE_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
+        if (response && (response.status === 200 || response.type === 'opaque')) {
+          await cache.put(event.request, response.clone());
+          const keys = await cache.keys();
+          if (keys.length > TILE_CACHE_MAX) {
+            await Promise.all(keys.slice(0, keys.length - TILE_CACHE_MAX).map((k) => cache.delete(k)));
           }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
+        }
+        return response;
+      })
     );
     return;
   }
 
-  // 3. Real-time External APIs (BMKG, Open-Meteo): Network First
-  if (url.hostname.includes('open-meteo.com') || url.hostname.includes('data.bmkg.go.id')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
+  // 3. API data (same-origin /api/* dan sumber eksternal): HANYA jaringan.
+  // Fallback data lama ditangani aplikasi dengan penanda "data lama" yang
+  // jujur; service worker tidak boleh menyajikan respons lama seolah segar.
+  if (
+    (url.origin === self.location.origin && url.pathname.startsWith('/api/')) ||
+    url.hostname.includes('open-meteo.com') ||
+    url.hostname.includes('data.bmkg.go.id') ||
+    url.hostname.includes('earthquake.usgs.gov') ||
+    url.hostname.includes('seismicportal.eu')
+  ) {
+    event.respondWith(fetch(event.request));
     return;
   }
 
-  // 4. Static JS/CSS/Fonts/Assets: Cache First with Network Fallback
+  // 4. Aset statis same-origin: Cache First. Cross-origin lain: jaringan.
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
@@ -137,18 +142,9 @@ async function updateWidgetData(widget) {
 // (2) PWA terpasang + Chrome (Periodic Background Sync),
 // (3) setiap push peringatan dini masuk.
 async function refreshLiveApiCache() {
-  try {
-    const cache = await caches.open(CACHE_NAME);
-    const keys = await cache.keys();
-    for (const req of keys) {
-      const url = new URL(req.url);
-      if (url.hostname.includes('open-meteo.com') || url.hostname.includes('data.bmkg.go.id')) {
-        cache.add(req).catch(() => {});
-      }
-    }
-  } catch (e) {
-    console.log('[SW] Refresh cache dilewati:', e.message);
-  }
+  // Data API tidak lagi di-cache service worker (lihat handler fetch);
+  // penyegaran data dilakukan aplikasi saat dibuka / menerima push.
+  return;
 }
 
 self.addEventListener('sync', (event) => {
@@ -185,7 +181,7 @@ self.addEventListener('push', (event) => {
     vibrate: isUrgent
       ? [500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500, 200, 500]
       : (data.vibrate || [200, 100, 200]),
-    renotify: isUrgent && !!data.tag, // setiap pengulangan membunyikan ulang alarm sistem
+    renotify: !!data.tag && (isUrgent || data.renotify === true),
     data: { url: data.url || '/', urgent: isUrgent }
   };
 

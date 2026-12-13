@@ -57,7 +57,10 @@ async function bacaCache() {
 }
 
 async function gagal(error, status) {
-  const cache = await bacaCache();
+  const cacheMemori = (typeof memVulkan !== 'undefined' && memVulkan.payload?.statuses)
+    ? { statuses: memVulkan.payload.statuses, daftar: memVulkan.payload.daftar, fetchedAt: memVulkan.payload.fetchedAt }
+    : null;
+  const cache = cacheMemori || await bacaCache();
   if (cache?.statuses && Object.keys(cache.statuses).length > 0) {
     return json(
       {
@@ -104,8 +107,10 @@ async function inti(request) {
     const statuses = hasil?.statuses;
     const daftar = hasil?.daftar || [];
 
-    if (!statuses || Object.keys(statuses).length === 0) {
-      return gagal('Format halaman MAGMA berubah / tabel status tidak ditemukan', 502);
+    // Hasil parse terlalu sedikit kemungkinan format halaman berubah;
+    // jangan timpa cache lengkap dengan data parsial.
+    if (!statuses || Object.keys(statuses).length < 30) {
+      return gagal('Format halaman MAGMA berubah / tabel status tidak ditemukan lengkap', 502);
     }
 
     await simpanCache({ fetchedAt: new Date().toISOString(), statuses, daftar });
@@ -113,6 +118,7 @@ async function inti(request) {
     return json(
       {
         available: true,
+        stale: false,
         source: 'PVMBG / MAGMA Indonesia (ESDM)',
         sourceUrl: MAGMA_URL,
         fetchedAt: new Date().toISOString(),
@@ -174,6 +180,7 @@ function json(body, status = 200, cacheControl = 'no-store') {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
       'Cache-Control': cacheControl
     }
   });
@@ -187,6 +194,12 @@ const CACHE_HEADER_VOLCANO = 'public, max-age=60, stale-while-revalidate=120';
 const memVulkan = { payload: null, at: 0, promise: null };
 
 export default async function handler(request) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS' } });
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return json({ available: false, error: 'Metode tidak didukung' }, 405);
+  }
   if (memVulkan.payload && Date.now() - memVulkan.at < CACHE_MS_VOLCANO) {
     return json(memVulkan.payload, 200, CACHE_HEADER_VOLCANO);
   }

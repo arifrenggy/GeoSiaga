@@ -48,7 +48,7 @@ export function getUvInfo(uvIndex) {
       value: val,
       label: 'Tinggi (Bahaya)',
       color: '#f97316',
-      advice: 'Kurangi waktu di bawah sinar matahari antara pukul 10.00 hingga 16.00 WIB.'
+      advice: 'Kurangi waktu di bawah sinar matahari antara pukul 10.00 hingga 16.00 waktu setempat.'
     };
   } else if (val <= 10) {
     return {
