@@ -38,9 +38,14 @@ import { constants as fsConstants } from 'node:fs';
 import { copyFile, readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createAdminWebhook, createHealthTracker } from './health.mjs';
+import { estimateMmi, formatMmiEstimate } from '../src/utils/mmi.js';
+import { DEFAULT_BACKUP_RETENTION, ensureDailyBackup } from './pushBackup.mjs';
+import { clientIpFromHeaders, createRateLimiter } from './rateLimit.mjs';
 import {
   affectedRadiusKm,
   appendHistoryEntries,
+  applyDeliveryHealth,
   buildSubscriptionRecord,
   cityKey,
   dailyReportDecision,
@@ -64,6 +69,7 @@ import {
   quakeRevisionDecision,
   recipientStateKey,
   subscriberLocations,
+  subscriptionHealthForEndpoint,
   validateHistoryInput,
   validateSubscriptionInput,
   wildfireDecision,
@@ -98,6 +104,46 @@ export function _configTest() {
     status: statusConfig(),
     jamHarian: dailyHour()
   };
+}
+
+// --- Kesehatan operasional (batch 3) ---
+// Webhook admin hanya dari env ADMIN_WEBHOOK_URL (tanpa default); cooldown
+// anti-spam per kejadian, kegagalan webhook tidak menjatuhkan watcher.
+function adminWebhookCooldownMs() {
+  const menit = Number.parseInt(String(process.env.ADMIN_WEBHOOK_COOLDOWN_MIN || '').trim(), 10);
+  return (Number.isFinite(menit) && menit > 0 ? menit : 60) * 60 * 1000;
+}
+const adminWebhook = createAdminWebhook({
+  getUrl: () => process.env.ADMIN_WEBHOOK_URL,
+  cooldownMs: adminWebhookCooldownMs()
+});
+const healthTracker = createHealthTracker({ webhook: adminWebhook });
+let healthRestored = false;
+
+function backupRetention() {
+  const v = Number.parseInt(String(process.env.PUSH_BACKUP_RETENTION || '').trim(), 10);
+  return Number.isInteger(v) && v > 0 ? v : DEFAULT_BACKUP_RETENTION;
+}
+
+function recordOpenMeteo(ok, error) {
+  healthTracker.recordSource('open-meteo', ok, { error });
+}
+
+/** Cadangan harian langganan+state; idempoten, tidak pernah melempar. */
+async function runDailyBackup() {
+  try {
+    const result = await ensureDailyBackup({
+      dataDir: DATA_DIR,
+      files: [SUBS_FILE, STATE_FILE],
+      retention: backupRetention()
+    });
+    healthTracker.recordBackup(result);
+    return result;
+  } catch (err) {
+    console.error('[push] Cadangan harian gagal:', err.message);
+    healthTracker.recordBackup({ created: [], skipped: [], pruned: [], errors: [err.message] });
+    return null;
+  }
 }
 
 // --- Penyimpanan file ---
@@ -195,7 +241,23 @@ function gate(sub, type, urgent, city, now) {
 // sebelum flush, push sudah terkirim tetapi riwayatnya hilang — pilihan
 // sadar demi menghindari race dan badai penulisan file.
 const pendingHistory = new Map(); // endpoint -> entri kronologis
+const pendingDeliveries = new Map(); // endpoint -> {at, kind} pengiriman berhasil terakhir
 let historyCounter = 0;
+
+/**
+ * Catat pengiriman berhasil terakhir per langganan. Digabung ke flush
+ * riwayat yang sama (satu tulis file per siklus), bukan tulis per push.
+ */
+function queueDelivery(sub, kind, now = Date.now()) {
+  if (!sub?.endpoint) return;
+  const previous = pendingDeliveries.get(sub.endpoint);
+  if (previous && previous.at >= now) return;
+  pendingDeliveries.set(sub.endpoint, { at: now, kind: kind || null });
+}
+
+export function _pendingCountsForTest() {
+  return { history: pendingHistory.size, deliveries: pendingDeliveries.size };
+}
 
 function queueHistory(sub, payload, now = Date.now()) {
   if (!sub?.endpoint || !payload) return;
@@ -216,9 +278,11 @@ function queueHistory(sub, payload, now = Date.now()) {
 }
 
 export async function flushPendingHistory() {
-  if (pendingHistory.size === 0) return 0;
+  if (pendingHistory.size === 0 && pendingDeliveries.size === 0) return 0;
   const batch = new Map(pendingHistory);
+  const deliveries = new Map(pendingDeliveries);
   pendingHistory.clear();
+  pendingDeliveries.clear();
   return withSubscribersLock(async () => {
     const subs = await loadSubscribers();
     let updated = 0;
@@ -228,7 +292,9 @@ export async function flushPendingHistory() {
       sub.history = appendHistoryEntries(sub.history, entries);
       updated++;
     }
-    if (updated > 0) await saveSubscribers(subs);
+    // Kesehatan langganan ikut flush yang sama: satu tulis file per siklus.
+    const deliveryUpdated = applyDeliveryHealth(subs, deliveries);
+    if (updated > 0 || deliveryUpdated > 0) await saveSubscribers(subs);
     return updated;
   });
 }
@@ -240,6 +306,7 @@ export async function flushPendingHistory() {
 async function kirimTercatat(sub, payload, ttlSeconds, { send = sendPush, now = Date.now(), recordHistory } = {}) {
   const ok = await send(sub, payload, ttlSeconds);
   if (ok !== false) {
+    queueDelivery(sub, payload?.type, now);
     if (recordHistory) recordHistory(sub, payload);
     else queueHistory(sub, payload, now);
   }
@@ -350,6 +417,118 @@ export async function pushHistoryHandler(request) {
   }
 }
 
+/**
+ * Kesehatan langganan perangkat pemanggil sendiri: terdaftar atau tidak,
+ * kapan pengiriman berhasil terakhir tercatat. Hanya endpoint itu yang
+ * dibaca; respons tidak memuat endpoint/kunci.
+ */
+export async function pushSubscriptionHealthHandler(request, deps = {}) {
+  try {
+    const body = await request.json();
+    const validationError = validateHistoryInput(body);
+    if (validationError) return jsonResponse({ error: validationError }, 400);
+    await flushPendingHistory().catch((err) => console.error('[push] Flush riwayat gagal:', err.message));
+    const subs = deps.subscribers
+      ? migrateSubscribers(deps.subscribers)
+      : await (deps.loadSubscribers || loadSubscribers)();
+    return jsonResponse({ ok: true, health: subscriptionHealthForEndpoint(subs, body.endpoint) });
+  } catch (err) {
+    console.error('[push] Handler gagal:', err.message);
+    return jsonResponse({ error: 'Terjadi kesalahan di server.' }, 500);
+  }
+}
+
+// Uji alarm mandiri: batas ketat per endpoint (3/jam) dan per IP (10/jam)
+// di handler, di luar batas per IP lapisan server.mjs.
+export function createSelfTestLimiters() {
+  return {
+    perEndpoint: createRateLimiter({ max: 3, windowMs: 60 * 60 * 1000 }),
+    perIp: createRateLimiter({ max: 10, windowMs: 60 * 60 * 1000 })
+  };
+}
+const selfTestLimiters = createSelfTestLimiters();
+
+export function payloadUjiMandiri() {
+  return {
+    title: '🧪 UJI ALARM GeoSiaga — bukan peringatan nyata',
+    body: 'Ini uji alarm mandiri dari Pengaturan Notifikasi perangkat Anda. Tidak ada bencana sungguhan. Alarm berbunyi agar Anda bisa memastikan notifikasi darurat terdengar.',
+    tag: 'uji-mandiri',
+    type: 'uji-mandiri',
+    url: '/?alarm=1',
+    vibrate: ALARM_VIBRATE,
+    requireInteraction: true,
+    urgent: true,
+    level: 'urgent'
+  };
+}
+
+/**
+ * POST /api/push/self-test {endpoint}
+ * Hanya mengirim SATU payload uji berlabel jelas ke endpoint pemanggil
+ * sendiri yang sudah terdaftar. Tidak ada isi bebas, tidak bisa diarahkan
+ * ke orang lain, tidak dicatat sebagai riwayat peringatan nyata, dan
+ * tidak diulang otomatis seperti alarm darurat sungguhan.
+ */
+export async function pushSelfTestHandler(request, deps = {}) {
+  try {
+    const body = await request.json();
+    const validationError = validateHistoryInput(body);
+    if (validationError) return jsonResponse({ ok: false, error: validationError }, 400);
+
+    const now = deps.now ?? Date.now();
+    const limiters = deps.limiters || selfTestLimiters;
+    const ip = deps.ip || clientIpFromHeaders(
+      Object.fromEntries(request.headers.entries()),
+      null,
+      { trustProxy: String(process.env.TRUST_PROXY || '').trim() !== '0' }
+    );
+    const endpointKey = createHash('sha256').update(body.endpoint).digest('hex').slice(0, 16);
+    const byEndpoint = limiters.perEndpoint.check(endpointKey, now);
+    const byIp = limiters.perIp.check(ip, now);
+    if (!byEndpoint.allowed || !byIp.allowed) {
+      const retryAfter = Math.max(byEndpoint.retryAfterSec, byIp.retryAfterSec);
+      return jsonResponse({
+        ok: false,
+        error: 'Uji alarm terlalu sering. Coba lagi nanti.',
+        retryAfter
+      }, 429);
+    }
+
+    const subs = deps.subscribers
+      ? migrateSubscribers(deps.subscribers)
+      : await (deps.loadSubscribers || loadSubscribers)();
+    const sub = subs.find((s) => s.endpoint === body.endpoint);
+    if (!sub) {
+      return jsonResponse({
+        ok: false,
+        error: 'Perangkat ini belum terdaftar di server. Daftar ulang notifikasi lalu coba lagi.'
+      }, 404);
+    }
+    const send = deps.send || sendPush;
+    if (!deps.send && !(vapidPublicKey() && vapidPrivateKey())) {
+      return jsonResponse({ ok: false, error: 'Push belum aktif di server (VAPID belum dikonfigurasi).' }, 503);
+    }
+
+    const ok = await send(sub, payloadUjiMandiri(), 600);
+    if (ok === false) {
+      return jsonResponse({
+        ok: false,
+        error: 'Uji alarm gagal dikirim. Langganan mungkin kedaluwarsa — daftar ulang notifikasi lalu coba lagi.'
+      }, 502);
+    }
+    // Bukti pengiriman berhasil tercatat sebagai kesehatan langganan,
+    // tetapi TIDAK masuk riwayat peringatan nyata.
+    queueDelivery(sub, 'uji-mandiri', now);
+    await (deps.flushDelivery || flushPendingHistory)()
+      .catch((err) => console.error('[push] Flush kesehatan langganan gagal:', err.message));
+    console.log('[push] Uji alarm mandiri terkirim ke satu perangkat');
+    return jsonResponse({ ok: true, pesan: 'Uji alarm terkirim ke perangkat ini.', sentAt: new Date(now).toISOString() });
+  } catch (err) {
+    console.error('[push] Handler gagal:', err.message);
+    return jsonResponse({ ok: false, error: 'Terjadi kesalahan di server.' }, 500);
+  }
+}
+
 function payloadUjiAlarm() {
   return {
     title: '🚨 UJI ALARM DARURAT GeoSiaga',
@@ -380,28 +559,50 @@ export async function pushTestHandler(request) {
   let ok = 0;
   for (const sub of subs) {
     const sukses = await sendPush(sub, payloadUjiAlarm(), 600);
-    if (sukses) ok++;
+    if (sukses) { ok++; queueDelivery(sub, 'uji-admin'); }
     ulangiAlarmDarurat(sub, payloadUjiAlarm());
   }
+  await flushPendingHistory().catch(() => {});
   console.log(`[push] Uji manual: terkirim ${ok} dari ${subs.length} langganan`);
   return jsonResponse({ ok: true, terkirim: ok, total: subs.length });
 }
 
-export async function pushStatusHandler() {
-  // Ringkasan untuk pemantauan: jumlah langganan dan kapan terakhir diperbarui.
-  // Tidak memuat endpoint atau kunci perangkat siapa pun.
-  const subs = await loadSubscribers();
-  const state = await loadState();
-  // Daftar gempa yang sedang tampil di aplikasi = umpan BMKG (maksimal 15 entri terbaru).
+export async function pushStatusHandler(deps = {}) {
+  // Ringkasan untuk pemantauan: jumlah langganan, heartbeat watcher, dan
+  // kesehatan terakhir per sumber. Tidak memuat endpoint/kunci siapa pun,
+  // dan URL webhook admin tidak pernah ditampilkan (hanya terkonfigurasi/tidak).
+  const subs = deps.subscribers
+    ? migrateSubscribers(deps.subscribers)
+    : await (deps.loadSubscribers || loadSubscribers)();
+  const state = deps.state || await (deps.loadState || loadState)();
+  // Kesehatan tersimpan dipulihkan sekali agar status setelah restart tetap
+  // menunjukkan riwayat terakhir (dengan waktu aslinya, jadi basi terlihat basi).
+  if (!healthRestored && state?.health) {
+    healthTracker.restore(state.health);
+    healthRestored = true;
+  }
+  const tracker = deps.healthTracker || healthTracker;
+  const health = tracker.snapshot({ intervalMinutes: intervalMenit() });
+  // Probe BMKG sesaat untuk field lama; sengaja TIDAK dicatat ke kesehatan
+  // watcher agar probe yang berhasil tidak menutupi watcher yang mati.
   let gempaDiUmpan = null;
   let gempaTerbaru = null;
   try {
-    const res = await fetch('https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json', { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const daftar = (await res.json())?.Infogempa?.gempa || [];
-      gempaDiUmpan = daftar.length;
-      const g = daftar[0];
-      if (g) gempaTerbaru = `${g.Tanggal} ${g.Jam} M${g.Magnitude} ${g.Wilayah}`;
+    const probe = deps.probeBmkg
+      ? await deps.probeBmkg()
+      : await (async () => {
+          const res = await fetch('https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json', { signal: AbortSignal.timeout(8000) });
+          if (!res.ok) return null;
+          const daftar = (await res.json())?.Infogempa?.gempa || [];
+          const g = daftar[0];
+          return {
+            count: daftar.length,
+            latest: g ? `${g.Tanggal} ${g.Jam} M${g.Magnitude} ${g.Wilayah}` : null
+          };
+        })();
+    if (probe) {
+      gempaDiUmpan = probe.count ?? null;
+      gempaTerbaru = probe.latest ?? null;
     }
   } catch { /* biarkan null bila BMKG tidak terjangkau */ }
   const kotaUnik = new Set();
@@ -422,7 +623,13 @@ export async function pushStatusHandler() {
     gempaPernahDikirim: (state.sentQuakes || []).length,
     diperbarui: new Date().toISOString(),
     vapid: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
-    intervalMenit: intervalMenit()
+    intervalMenit: intervalMenit(),
+    watcher: health.watcher,
+    sumber: health.sumber,
+    cadangan: health.cadangan
+      ? { ...health.cadangan, retensi: backupRetention() }
+      : { terakhir: null, dibuat: [], dilewati: [], dipangkas: [], kesalahan: [], retensi: backupRetention() },
+    webhookAdminTerkonfigurasi: adminWebhook.configured()
   });
 }
 
@@ -527,7 +734,18 @@ export function buildQuakePayloads(quake, subscriber, location = subscriber?.cit
   const hasil = decision || quakeAlertDecision(quake, city);
   const distance = hasil.distanceKm;
   const m = quake.magnitude;
-  const reason = revision ? `${revision.reason}. ${hasil.reason}` : hasil.reason;
+  // Perkiraan guncangan hanya memperkaya ALASAN; keputusan kirim/tidak
+  // tetap sepenuhnya dari quakeAlertDecision (anti-false-alarm tidak
+  // berubah). Data kedalaman/jarak hilang -> tidak ada klaim MMI.
+  const mmiEstimate = estimateMmi({
+    magnitude: m,
+    depth: quake.depth,
+    distanceKm: distance
+  });
+  const mmiReason = mmiEstimate
+    ? ` Perkiraan guncangan di ${city.name}: ${formatMmiEstimate(mmiEstimate)}.`
+    : '';
+  const reason = `${revision ? `${revision.reason}. ${hasil.reason}` : hasil.reason}${mmiReason}`;
   const payloads = [];
   if (hasil.tsunami) {
     payloads.push({
@@ -576,6 +794,7 @@ async function fetchFeltQuakes() {
     });
     if (!res.ok) throw new Error(`BMKG ${res.status}`);
     const data = await res.json();
+    healthTracker.recordSource('bmkg', true);
     return (data?.Infogempa?.gempa || []).map((g) => {
       const [latStr, lonStr] = (g.Coordinates || '0,0').split(',');
       return {
@@ -592,6 +811,9 @@ async function fetchFeltQuakes() {
         dirasakan: g.Dirasakan || '-'
       };
     });
+  } catch (err) {
+    healthTracker.recordSource('bmkg', false, { error: err });
+    throw err;
   } finally {
     clearTimeout(t);
   }
@@ -748,7 +970,11 @@ async function fetchMaxHourlyRain(lat, lon) {
         if (Number.isFinite(value)) max = Math.max(max, value);
       }
     }
+    recordOpenMeteo(true);
     return max; // mm/jam maksimum 6 jam ke depan
+  } catch (err) {
+    recordOpenMeteo(false, err);
+    throw err;
   } finally {
     clearTimeout(t);
   }
@@ -807,8 +1033,9 @@ async function fetchRainOutlook(lat, lon) {
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation_probability,precipitation&forecast_days=2&timezone=auto`,
       { signal: AbortSignal.timeout(8000) }
     );
-    if (!res.ok) return null;
+    if (!res.ok) { recordOpenMeteo(false, `Open-Meteo ${res.status}`); return null; }
     const data = await res.json();
+    recordOpenMeteo(true); // berhasil walau tidak ada hujan yang diprakirakan
     const h = data?.hourly || {};
     const zona = zoneLabelForTimezone(data?.timezone) || 'waktu setempat';
     const minProb = Number.parseInt(String(process.env.PUSH_RAIN_PROB || '').trim(), 10) || 60;
@@ -822,7 +1049,7 @@ async function fetchRainOutlook(lat, lon) {
         return { jam: String(h.time[i]).slice(11, 16), zona, prob, mm, minProb };
       }
     }
-  } catch { return null; }
+  } catch (err) { recordOpenMeteo(false, err); return null; }
   return null;
 }
 
@@ -875,12 +1102,13 @@ async function fetchCityAqi(lat, lon) {
       `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi&timezone=auto`,
       { signal: AbortSignal.timeout(8000) }
     );
-    if (!res.ok) return null;
+    if (!res.ok) { recordOpenMeteo(false, `Open-Meteo ${res.status}`); return null; }
     const aqi = (await res.json())?.current?.european_aqi;
-    if (aqi == null) return null;
+    if (aqi == null) { recordOpenMeteo(false, 'Open-Meteo: data AQI kosong'); return null; }
+    recordOpenMeteo(true);
     const label = aqi <= 20 ? 'Baik' : aqi <= 40 ? 'Cukup' : aqi <= 60 ? 'Sedang' : aqi <= 80 ? 'Tidak sehat' : aqi <= 100 ? 'Sangat tidak sehat' : 'Berbahaya';
     return { aqi: Math.round(aqi), label };
-  } catch { return null; }
+  } catch (err) { recordOpenMeteo(false, err); return null; }
 }
 
 export async function checkAir(state, send = sendPush, deps = {}) {
@@ -968,14 +1196,21 @@ export async function checkAir(state, send = sendPush, deps = {}) {
 // --- Pemeriksa 5: Karhutla dekat lokasi favorit (NASA FIRMS) ---
 async function fetchFirmsHotspots() {
   const key = process.env.FIRMS_MAP_KEY;
-  if (!key) return [];
+  if (!key) {
+    healthTracker.markNotConfigured('nasa-firms');
+    return [];
+  }
   const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/VIIRS_SNPP_NRT/94.5,-11.5,141.5,7.5/1`;
   const controller = new AbortController();
   const t = setTimeout(() => controller.abort(), 15000);
   try {
     const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      healthTracker.recordSource('nasa-firms', false, { error: `NASA FIRMS ${res.status}` });
+      return [];
+    }
     const csv = await res.text();
+    healthTracker.recordSource('nasa-firms', true); // berhasil, walau 0 titik panas
     const lines = csv.trim().split('\n');
     if (lines.length < 2) return [];
     const cols = lines[0].split(',');
@@ -988,7 +1223,8 @@ async function fetchFirmsHotspots() {
       out.push({ lat: parseFloat(v[iLat]), lon: parseFloat(v[iLon]), conf: v[iConf] });
     }
     return out;
-  } catch {
+  } catch (err) {
+    healthTracker.recordSource('nasa-firms', false, { error: err });
     return [];
   } finally {
     clearTimeout(t);
@@ -998,7 +1234,10 @@ async function fetchFirmsHotspots() {
 export async function checkWildfires(state, send = sendPush, deps = {}) {
   Object.assign(state, normalizePushState(state));
   const now = deps.now ?? Date.now();
-  if (!deps.hotspots && !process.env.FIRMS_MAP_KEY) return 0;
+  if (!deps.hotspots && !process.env.FIRMS_MAP_KEY) {
+    healthTracker.markNotConfigured('nasa-firms');
+    return 0;
+  }
   const subs = deps.subscribers ? migrateSubscribers(deps.subscribers) : await loadSubscribers();
   if (subs.length === 0) return 0;
 
@@ -1094,11 +1333,13 @@ async function fetchCityWeather(city) {
       `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,weather_code,precipitation_probability`,
       { signal: AbortSignal.timeout(8000) }
     );
-    if (!res.ok) return null;
+    if (!res.ok) { recordOpenMeteo(false, `Open-Meteo ${res.status}`); return null; }
     const cur = (await res.json())?.current || {};
-    if (!Number.isFinite(cur.temperature_2m)) return null;
+    if (!Number.isFinite(cur.temperature_2m)) { recordOpenMeteo(false, 'Open-Meteo: data cuaca kosong'); return null; }
+    recordOpenMeteo(true);
     return { temp: `${Math.round(cur.temperature_2m)}°C`, desc: deskripsiCuaca(cur.weather_code) };
-  } catch {
+  } catch (err) {
+    recordOpenMeteo(false, err);
     return null;
   }
 }
@@ -1126,11 +1367,13 @@ export async function fetchCityAir(city) {
       `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${city.lat}&longitude=${city.lon}&current=european_aqi,pm10`,
       { signal: AbortSignal.timeout(8000) }
     );
-    if (!res.ok) return null;
+    if (!res.ok) { recordOpenMeteo(false, `Open-Meteo ${res.status}`); return null; }
     const cur = (await res.json())?.current || {};
-    if (cur.european_aqi == null) return null;
+    if (cur.european_aqi == null) { recordOpenMeteo(false, 'Open-Meteo: data AQI kosong'); return null; }
+    recordOpenMeteo(true);
     return `European AQI ${Math.round(cur.european_aqi)} (${labelUdara(cur.european_aqi)})`;
-  } catch {
+  } catch (err) {
+    recordOpenMeteo(false, err);
     return null;
   }
 }
@@ -1414,9 +1657,10 @@ export async function pushSimulasiHandler(request) {
   let terkirim = 0;
   for (const sub of subs) {
     const sukses = await sendPush(sub, payload, 600);
-    if (sukses) terkirim++;
+    if (sukses) { terkirim++; queueDelivery(sub, 'simulasi'); }
     if (payload.urgent) ulangiAlarmDarurat(sub, payload);
   }
+  await flushPendingHistory().catch(() => {});
   console.log(`[push] Simulasi ${jenis}: terkirim ${terkirim} dari ${subs.length} langganan`);
   return jsonResponse({ ok: true, jenis, terkirim, total: subs.length });
 }
@@ -1444,35 +1688,59 @@ async function fetchCuacaTerkini(lat, lon) {
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m`,
       { signal: AbortSignal.timeout(8000) }
     );
-    if (!res.ok) return null;
+    if (!res.ok) { recordOpenMeteo(false, `Open-Meteo ${res.status}`); return null; }
     const c = (await res.json())?.current;
-    if (!c || c.temperature_2m == null) return null;
+    if (!c || c.temperature_2m == null) { recordOpenMeteo(false, 'Open-Meteo: data cuaca kosong'); return null; }
+    recordOpenMeteo(true);
     return {
       suhu: Math.round(c.temperature_2m),
       kode: c.weather_code,
       kondisi: LABEL_CUACA[c.weather_code] || `kode ${c.weather_code}`,
       angin: Math.round(c.wind_speed_10m ?? 0)
     };
-  } catch { return null; }
+  } catch (err) { recordOpenMeteo(false, err); return null; }
 }
 
 async function ambilStatusGunung() {
   try {
     const res = await volcanoesHandler(new Request('https://lokal/api/volcanoes'));
-    if (!res.ok) return null;
+    if (!res.ok) {
+      healthTracker.recordSource('pvmbg-magma', false, { error: `PVMBG/MAGMA ${res.status}` });
+      return null;
+    }
     const data = await res.json();
-    return data && data.statuses && Object.keys(data.statuses).length ? data.statuses : null;
-  } catch { return null; }
+    const statuses = data && data.statuses && Object.keys(data.statuses).length ? data.statuses : null;
+    healthTracker.recordSource('pvmbg-magma', Boolean(statuses), {
+      error: statuses ? null : 'PVMBG/MAGMA: status gunung kosong'
+    });
+    return statuses;
+  } catch (err) {
+    healthTracker.recordSource('pvmbg-magma', false, { error: err });
+    return null;
+  }
 }
 
 async function ambilJumlahTitikPanas() {
   try {
     const res = await hotspotsHandler(new Request('https://lokal/api/hotspots'));
-    if (!res.ok) return null;
+    if (!res.ok) {
+      healthTracker.recordSource('nasa-firms', false, { error: `NASA FIRMS ${res.status}` });
+      return null;
+    }
     const data = await res.json();
-    if (data?.stale) return null;
-    return Number.isFinite(data?.jumlah) ? data.jumlah : null;
-  } catch { return null; }
+    if (data?.stale) {
+      healthTracker.recordSource('nasa-firms', false, { error: 'NASA FIRMS: data titik panas basi' });
+      return null;
+    }
+    const jumlah = Number.isFinite(data?.jumlah) ? data.jumlah : null;
+    healthTracker.recordSource('nasa-firms', jumlah !== null, {
+      error: jumlah !== null ? null : 'NASA FIRMS: jumlah titik panas tidak diketahui'
+    });
+    return jumlah;
+  } catch (err) {
+    healthTracker.recordSource('nasa-firms', false, { error: err });
+    return null;
+  }
 }
 
 export async function checkDataChanges(state, send = sendPush, deps = {}) {
@@ -1653,10 +1921,20 @@ export async function checkDataChanges(state, send = sendPush, deps = {}) {
 
 // --- Loop pemantauan ---
 let watcherTimer = null;
+let backupTimer = null;
 
 export function startPushWatcher() {
   if (watcherTimer) return;
+  // Cadangan harian berjalan walau push/VAPID mati: data langganan tetap
+  // layak dicadangkan. Idempoten per hari, dicek ulang tiap 6 jam agar
+  // server yang menyala berhari-hari tetap membuat cadangan hari baru.
+  if (!backupTimer) {
+    void runDailyBackup();
+    backupTimer = setInterval(() => { void runDailyBackup(); }, 6 * 3600 * 1000);
+    backupTimer.unref?.();
+  }
   if (!ensureWebpush()) {
+    healthTracker.setWatcherActive(false, { intervalMinutes: intervalMenit() });
     console.log('[push] Notifikasi dinonaktifkan. Set VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY untuk mengaktifkan.');
     return;
   }
@@ -1665,12 +1943,26 @@ export function startPushWatcher() {
   const run = async () => {
     if (running) return; // cegah dua putaran pemantauan tumpang tindih
     running = true;
+    healthTracker.cycleStarted();
+    let cycleError = null;
     const state = await loadState();
+    if (!healthRestored && state?.health) {
+      healthTracker.restore(state.health);
+      healthRestored = true;
+    }
     try {
       // Isolasi error: satu sumber gagal tidak mematikan pemeriksa lain.
+      // Kegagalan pemeriksa dicatat terstruktur; kesehatan sumbernya sendiri
+      // dicatat di lapisan fetch (lihat recordSource).
       const jalan = async (nama, fn) => {
         try { return await fn(state); }
-        catch (err) { console.error(`[push] Pemeriksa ${nama} gagal:`, err.message); return 0; }
+        catch (err) {
+          console.error(JSON.stringify({
+            ts: new Date().toISOString(), level: 'error', event: 'checker_failed',
+            checker: nama, error: String(err?.message || err).slice(0, 200)
+          }));
+          return 0;
+        }
       };
       const n1 = await jalan('gempa', checkEarthquakes);
       const n2 = await jalan('hujan-lebat', checkHeavyRain);
@@ -1688,15 +1980,21 @@ export function startPushWatcher() {
         console.log(`[push] Terkirim: ${n1} gempa, ${n2} hujan lebat, ${n3} karhutla, ${n4} bakal-hujan, ${n5} udara, ${n6} perubahan-data, ${n7} laporan-harian`);
       }
     } catch (err) {
+      cycleError = err;
       console.error('[push] Kesalahan pemantauan:', err.message);
     } finally {
+      healthTracker.cycleFinished({ ok: !cycleError, error: cycleError });
+      // Kesehatan ikut tersimpan di state yang sama (tanpa tulis file ekstra)
+      // agar riwayat sumber/heartbeat tidak hilang saat restart.
+      state.health = healthTracker.serialize();
       await saveState(state).catch((err) => console.error('[push] Gagal menyimpan state:', err.message));
       running = false;
     }
   };
 
-  run();
   const menit = intervalMenit();
+  healthTracker.setWatcherActive(true, { intervalMinutes: menit });
+  run();
   watcherTimer = setInterval(run, menit * 60 * 1000);
   console.log(`[push] Pemantau bencana aktif (cek tiap ${menit} menit)`);
   if (process.env.PUSH_TEST_ALARM === '1') kirimUjiAlarm();
@@ -1705,6 +2003,9 @@ export function startPushWatcher() {
 export function stopPushWatcher() {
   if (watcherTimer) clearInterval(watcherTimer);
   watcherTimer = null;
+  if (backupTimer) clearInterval(backupTimer);
+  backupTimer = null;
+  healthTracker.setWatcherActive(false);
   if (dailyTimer) clearTimeout(dailyTimer);
   if (reportTimer) clearTimeout(reportTimer);
   dailyTimer = null;

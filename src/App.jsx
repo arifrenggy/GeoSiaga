@@ -81,6 +81,19 @@ const NotificationSettingsModal = lazy(() =>
     default: m.NotificationSettingsModal
   }))
 );
+const GpsConsentModal = lazy(() =>
+  import('./components/common/GpsConsentModal').then((m) => ({
+    default: m.GpsConsentModal
+  }))
+);
+// Kesiapsiagaan keluarga (tas siaga, kontak/WA, fasilitas terdekat):
+// lazy seperti panduan darurat dan ikut precache, jadi checklist +
+// kontak tetap bisa dibuka offline tanpa membebani muatan awal.
+const FamilyPreparednessModal = lazy(() =>
+  import('./components/common/FamilyPreparednessModal').then((m) => ({
+    default: m.FamilyPreparednessModal
+  }))
+);
 
 // Loading Fallback Component
 function ComponentSkeleton({ height = '200px', label = 'Memuat komponen...' }) {
@@ -109,7 +122,17 @@ function ComponentSkeleton({ height = '200px', label = 'Memuat komponen...' }) {
 
 export function App() {
   const { isDark, toggleDarkMode } = useDarkMode();
-  const { location, selectCity, requestGpsLocation, gpsLoading } = useGeolocation();
+  const {
+    location,
+    notificationCity,
+    gpsLocation,
+    selectCity,
+    requestGpsLocation,
+    useGpsForNotifications,
+    clearGpsLocation,
+    gpsLoading,
+    gpsError
+  } = useGeolocation();
 
   const [weatherData, setWeatherData] = useState(null);
   const [airQualityData, setAirQualityData] = useState(null);
@@ -183,6 +206,8 @@ export function App() {
   const [volcanoStatusTick, setVolcanoStatusTick] = useState(0);
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
+  const [isGpsConsentOpen, setIsGpsConsentOpen] = useState(false);
+  const [isFamilyPreparednessOpen, setIsFamilyPreparednessOpen] = useState(false);
 
   // PWA Prompt
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -260,7 +285,7 @@ export function App() {
     }
     setNotificationsEnabled(true);
     notificationsRef.current = true;
-    const result = await registerPushWithPreferences(location, favoriteLocations, saved, {
+    const result = await registerPushWithPreferences(notificationCity, favoriteLocations, saved, {
       force: true
     });
     return result.ok
@@ -275,6 +300,35 @@ export function App() {
           message:
             'Pengaturan tersimpan di perangkat ini, tetapi belum berhasil diterapkan ke server. Periksa koneksi lalu tekan Simpan & Terapkan lagi.'
         };
+  };
+
+  /**
+   * Daftar ulang push perangkat ini (endpoint berubah/kedaluwarsa di server).
+   * Selalu force agar sidik jari pendaftaran tidak melewatkannya; preferensi
+   * dan favorit yang tersimpan ikut dikirim ulang apa adanya.
+   */
+  const handleReregisterPush = async () => {
+    const permission =
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported';
+    if (permission !== 'granted') {
+      return {
+        ok: false,
+        message: 'Izin notifikasi belum aktif. Aktifkan lewat tombol lonceng, lalu daftar ulang.'
+      };
+    }
+    setNotificationsEnabled(true);
+    notificationsRef.current = true;
+    const result = await registerPushWithPreferences(
+      notificationCity,
+      favoriteLocations,
+      notificationPreferences,
+      { force: true }
+    );
+    return result.ok
+      ? { ok: true, message: 'Perangkat ini terdaftar ulang dengan alamat langganan terbaru.' }
+      : { ok: false, message: 'Daftar ulang belum berhasil ke server. Periksa koneksi lalu coba lagi.' };
   };
   const lastQuakeIdRef = useRef(null);
   // Online / Offline Status
@@ -371,10 +425,12 @@ export function App() {
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
       setNotificationsEnabled(true); notificationsRef.current = true;
-      // Daftar ke server peringatan dini: kota saat ini + favorit + preferensi
-      const result = location?.name
+      // Daftar ke server peringatan dini: lokasi NOTIFIKASI (bukan GPS
+      // tampilan) + favorit + preferensi. GPS presisi tidak ikut terkirim
+      // kecuali pengguna eksplisit menjadikannya lokasi notifikasi/favorit.
+      const result = notificationCity?.name
         ? await registerPushWithPreferences(
-            location,
+            notificationCity,
             favoriteLocations,
             notificationPreferences,
             { force: true }
@@ -382,7 +438,7 @@ export function App() {
         : { ok: false, reason: 'no-city' };
       new Notification('GeoSiaga Aktif', {
         body: result.ok
-          ? `Peringatan dini untuk wilayah ${location.name} aktif, mengikuti pengaturan notifikasi Anda.`
+          ? `Peringatan dini untuk wilayah ${notificationCity.name} aktif, mengikuti pengaturan notifikasi Anda.`
           : 'Notifikasi aktif di aplikasi, tetapi pendaftaran peringatan berbasis daerah belum berhasil. Periksa koneksi lalu coba lagi.',
         icon: '/leaf.svg'
       });
@@ -521,12 +577,13 @@ export function App() {
     loadData();
   }, [location?.lat, location?.lon]);
 
-  // Saat kota, lokasi favorit, atau preferensi berubah, perbarui langganan
-  // push. Sidik jari di registerPushWithPreferences mencegah daftar berulang
-  // bila tidak ada perubahan nyata (mis. render ulang / aktivasi ganda).
+  // Saat lokasi NOTIFIKASI, favorit, atau preferensi berubah, perbarui
+  // langganan push. Lokasi tampilan (termasuk GPS presisi) sengaja tidak
+  // ada di sini: mengaktifkan GPS tidak boleh mendaftarkan koordinatnya
+  // ke server. Sidik jari mencegah daftar berulang tanpa perubahan nyata.
   useEffect(() => {
-    if (notificationsEnabled && location?.name && typeof location.lat === 'number') {
-      registerPushWithPreferences(location, favoriteLocations, notificationPreferences).catch(
+    if (notificationsEnabled && notificationCity?.name && typeof notificationCity.lat === 'number') {
+      registerPushWithPreferences(notificationCity, favoriteLocations, notificationPreferences).catch(
         () => {}
       );
     }
@@ -534,10 +591,10 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     notificationsEnabled,
-    location?.lat,
-    location?.lon,
-    location?.name,
-    location?.province,
+    notificationCity?.lat,
+    notificationCity?.lon,
+    notificationCity?.name,
+    notificationCity?.province,
     favoriteLocations,
     notificationPreferences
   ]);
@@ -649,7 +706,7 @@ export function App() {
       <Header
         location={location}
         onOpenSearch={() => setIsSearchOpen(true)}
-        onGpsClick={requestGpsLocation}
+        onGpsClick={() => setIsGpsConsentOpen(true)}
         gpsLoading={gpsLoading}
         isDark={isDark}
         onToggleDark={toggleDarkMode}
@@ -660,6 +717,7 @@ export function App() {
         onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
         onOpenShare={() => setIsShareOpen(true)}
         onOpenEmergency={() => setIsEmergencyOpen(true)}
+        onOpenFamilyPreparedness={() => setIsFamilyPreparednessOpen(true)}
         onOpenWidget={() => setIsWidgetOpen(true)}
       />
 
@@ -682,12 +740,33 @@ export function App() {
             isOpen={isNotificationSettingsOpen}
             onClose={() => setIsNotificationSettingsOpen(false)}
             location={location}
+            notificationCity={notificationCity}
+            gpsLocation={gpsLocation}
+            onUseGpsForNotifications={useGpsForNotifications}
+            onClearGps={clearGpsLocation}
             preferences={notificationPreferences}
             favorites={favoriteLocations}
             notificationsEnabled={notificationsEnabled}
             onFavoritesChange={handleFavoritesChange}
             onSelectFavorite={handleSelectFavorite}
             onSave={handleSaveNotificationPreferences}
+            onReregister={handleReregisterPush}
+          />
+        </Suspense>
+      )}
+
+      {/* Penjelasan privasi sebelum izin GPS diminta (opt-in) */}
+      {isGpsConsentOpen && (
+        <Suspense fallback={null}>
+          <GpsConsentModal
+            isOpen={isGpsConsentOpen}
+            onClose={() => setIsGpsConsentOpen(false)}
+            gpsLocation={gpsLocation}
+            notificationCity={notificationCity}
+            gpsLoading={gpsLoading}
+            gpsError={gpsError}
+            onRequestGps={requestGpsLocation}
+            onClearGps={clearGpsLocation}
           />
         </Suspense>
       )}
@@ -713,6 +792,18 @@ export function App() {
           <EmergencyGuideModal
             isOpen={isEmergencyOpen}
             onClose={() => setIsEmergencyOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Lazy Loaded Family Preparedness Modal (tas siaga/kontak/fasilitas) */}
+      {isFamilyPreparednessOpen && (
+        <Suspense fallback={null}>
+          <FamilyPreparednessModal
+            isOpen={isFamilyPreparednessOpen}
+            onClose={() => setIsFamilyPreparednessOpen(false)}
+            location={location}
+            gpsLocation={gpsLocation}
           />
         </Suspense>
       )}
@@ -831,6 +922,7 @@ export function App() {
         aqiData={airQualityData}
         weatherData={weatherData}
         loading={loading}
+        location={location}
       />
 
       {/* Row 1: AQI, Weather, Quake */}
@@ -842,6 +934,7 @@ export function App() {
           recentQuakes={recentEarthquakes}
           onFocusQuake={handleFocusQuake}
           loading={loading}
+          location={location}
         />
       </div>
 

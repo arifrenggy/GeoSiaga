@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, Moon, MapPin, RefreshCw, Compass, Bell, BellRing, Search, Calendar, Share2, ShieldAlert, Settings } from 'lucide-react';
+import { Sun, Moon, MapPin, RefreshCw, Compass, Bell, BellRing, Search, Calendar, Share2, ShieldAlert, Settings, Backpack } from 'lucide-react';
 import { formatFullCurrentDate } from '../../utils/format';
 import { timezoneForLongitude } from '../../utils/timezone.js';
 import { i18n } from '../../utils/i18n';
@@ -17,7 +17,8 @@ export function Header({
   onRequestNotification,
   onOpenNotificationSettings,
   onOpenShare,
-  onOpenEmergency
+  onOpenEmergency,
+  onOpenFamilyPreparedness
 }) {
   const t = i18n.id;
 
@@ -28,7 +29,7 @@ export function Header({
 
   return (
     <header style={{ marginBottom: '1.75rem' }}>
-      
+
       {/* Top Bar: Brand & Primary Action Badges */}
       <div style={{
         display: 'flex',
@@ -37,7 +38,7 @@ export function Header({
         flexWrap: 'wrap',
         gap: '1rem'
       }}>
-        
+
         {/* Brand & Subtitle */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
           <div
@@ -128,6 +129,23 @@ export function Header({
             <ShieldAlert size={16} strokeWidth={2.5} />
             <span>{t.emergency || 'Darurat 112'}</span>
           </button>
+
+          <button
+            onClick={onOpenFamilyPreparedness}
+            aria-label="Kesiapsiagaan keluarga: tas siaga, kontak, dan fasilitas terdekat"
+            className="flat-btn-secondary"
+            style={{
+              padding: '0.5rem 0.95rem',
+              minHeight: '38px',
+              color: 'var(--color-secondary)',
+              borderColor: 'var(--color-secondary)',
+              backgroundColor: 'var(--color-secondary-bg)',
+              fontWeight: '700'
+            }}
+          >
+            <Backpack size={16} strokeWidth={2.5} />
+            <span>Siaga Keluarga</span>
+          </button>
         </div>
 
       </div>
@@ -141,10 +159,10 @@ export function Header({
         gap: '0.75rem',
         marginTop: '1rem'
       }}>
-        
+
         {/* City Search Bar with integrated GPS trigger */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 280px', minWidth: 0 }}>
-          
+
           <button
             onClick={onOpenSearch}
             className="flat-btn-secondary"
@@ -176,8 +194,8 @@ export function Header({
           <button
             onClick={onGpsClick}
             disabled={gpsLoading}
-            aria-label={t.gps}
-            title={t.gps}
+            aria-label="Gunakan lokasi saat ini (GPS)"
+            title="Gunakan lokasi saat ini (GPS) — penjelasan privasi ditampilkan dulu"
             className={`flat-btn-secondary ${location?.isGps ? 'active' : ''}`}
             style={{
               minWidth: '40px',
@@ -201,7 +219,7 @@ export function Header({
           borderRadius: 'var(--radius-md)',
           border: 'var(--border-thick)'
         }}>
-          
+
           {/* Notification */}
           <button
             onClick={onRequestNotification}

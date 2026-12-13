@@ -76,7 +76,13 @@ export function normalizeNotificationPreferences(input) {
   };
 }
 
-/** Satu lokasi favorit yang valid, atau null bila tidak layak disimpan/dikirim. */
+/**
+ * Satu lokasi favorit yang valid, atau null bila tidak layak
+ * disimpan/dikirim. Batas wilayah sama dengan validasi server
+ * (lat -12..7, lon 93..142): favorit di luar Indonesia — mis. GPS
+ * saat di luar negeri — ditolak di sini, bukan membuat seluruh
+ * pendaftaran push gagal 400 di server.
+ */
 export function normalizeFavoriteLocation(input) {
   if (!input || typeof input !== 'object') return null;
   const name = typeof input.name === 'string' ? input.name.trim().slice(0, 80) : '';
@@ -85,8 +91,8 @@ export function normalizeFavoriteLocation(input) {
   const lat = Number(input.lat);
   const lon = Number(input.lon);
   if (!name) return null;
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return null;
-  if (!Number.isFinite(lon) || lon < -180 || lon > 180) return null;
+  if (!Number.isFinite(lat) || lat < -12 || lat > 7) return null;
+  if (!Number.isFinite(lon) || lon < 93 || lon > 142) return null;
   return { name, province, lat, lon };
 }
 

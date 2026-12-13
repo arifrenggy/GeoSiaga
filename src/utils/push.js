@@ -6,6 +6,8 @@
  * Kontrak server:
  * - POST /api/push/subscribe { subscription, city, locations (maks 5), preferences }
  * - POST /api/push/history { endpoint } -> { ok, history: [...] }
+ * - POST /api/push/subscription-health { endpoint } -> { ok, health }
+ * - POST /api/push/self-test { endpoint } -> uji alarm ke perangkat ini saja
  */
 
 import {
@@ -113,6 +115,7 @@ export async function registerDisasterPush(city, options = {}) {
       signal: timeoutSignal()
     });
     if (!res.ok) return { ok: false, reason: 'server-error' };
+    rememberEndpointFingerprint(sub.endpoint);
     return { ok: true };
   } catch (err) {
     console.warn('Push register gagal:', err.message);
@@ -199,5 +202,127 @@ export async function fetchAlertHistory(endpoint) {
     return { ok: true, history: normalizeAlertHistory(data.history) };
   } catch {
     return { ok: false, reason: 'network', history: [] };
+  }
+}
+
+// --- Kesehatan langganan & uji alarm mandiri (batch 3) ---
+
+const ENDPOINT_FINGERPRINT_KEY = 'geosiaga-push-endpoint-fp';
+
+/**
+ * Sidik jari endpoint (cyrb53 ganda, bukan endpoint aslinya) untuk
+ * mendeteksi endpoint berubah karena browser merotasi langganan.
+ * Disimpan lokal di perangkat ini saja.
+ */
+export function endpointFingerprint(endpoint) {
+  if (typeof endpoint !== 'string' || !endpoint) return null;
+  const hash = (seed) => {
+    let h1 = 0xdeadbeef ^ seed;
+    let h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < endpoint.length; i++) {
+      const ch = endpoint.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+  };
+  return hash(0) + hash(1);
+}
+
+export function rememberEndpointFingerprint(endpoint) {
+  const fingerprint = endpointFingerprint(endpoint);
+  if (!fingerprint) return null;
+  try {
+    localStorage.setItem(ENDPOINT_FINGERPRINT_KEY, fingerprint);
+  } catch { /* penyimpanan lokal tidak tersedia: deteksi perubahan dilewati */ }
+  return fingerprint;
+}
+
+export function storedEndpointFingerprint() {
+  try {
+    return localStorage.getItem(ENDPOINT_FINGERPRINT_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 'same' | 'changed' | 'unknown' (belum ada sidik jari tersimpan, mis.
+ * pengguna lama sebelum fitur ini — jangan menuduh berubah).
+ */
+export function detectEndpointChange(endpoint, storedFingerprint) {
+  const current = endpointFingerprint(endpoint);
+  if (!current || !storedFingerprint) return 'unknown';
+  return current === storedFingerprint ? 'same' : 'changed';
+}
+
+/** Bersihkan kesehatan langganan dari server: hanya field kontrak. */
+export function normalizeSubscriptionHealth(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const timeOrNull = (v) =>
+    typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null;
+  return {
+    registered: input.registered === true,
+    lastDeliveredAt: timeOrNull(input.lastDeliveredAt),
+    lastDeliveryKind: typeof input.lastDeliveryKind === 'string' ? input.lastDeliveryKind : null,
+    cityName: typeof input.city?.name === 'string' ? input.city.name : null,
+    locationsCount: Number.isFinite(input.locationsCount) ? input.locationsCount : 0,
+    updatedAt: timeOrNull(input.updatedAt)
+  };
+}
+
+/**
+ * Kesehatan langganan perangkat ini dari server.
+ * @returns {Promise<{ok: boolean, reason?: string, health: Object|null, endpoint: string|null}>}
+ */
+export async function fetchSubscriptionHealth(endpoint) {
+  const target = endpoint || (await getPushEndpoint());
+  if (!target) return { ok: false, reason: 'no-subscription', health: null, endpoint: null };
+  try {
+    const res = await fetch('/api/push/subscription-health', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: target }),
+      signal: timeoutSignal()
+    });
+    if (!res.ok) return { ok: false, reason: 'server-error', status: res.status, health: null, endpoint: target };
+    const data = await res.json().catch(() => null);
+    const health = normalizeSubscriptionHealth(data?.health);
+    if (!data || data.ok !== true || !health) {
+      return { ok: false, reason: 'server-error', status: res.status, health: null, endpoint: target };
+    }
+    return { ok: true, health, endpoint: target };
+  } catch {
+    return { ok: false, reason: 'network', health: null, endpoint: target };
+  }
+}
+
+/**
+ * Minta server mengirim satu uji alarm berlabel UJI ke perangkat ini saja.
+ * Server membatasi ketat (3/jam per perangkat); respons 429 membawa retryAfter.
+ */
+export async function requestSelfTestAlarm(endpoint) {
+  const target = endpoint || (await getPushEndpoint());
+  if (!target) return { ok: false, reason: 'no-subscription' };
+  try {
+    const res = await fetch('/api/push/self-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: target }),
+      signal: timeoutSignal(15000)
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.ok === true) return { ok: true, sentAt: data.sentAt || null };
+    return {
+      ok: false,
+      reason: res.status === 429 ? 'rate-limited' : res.status === 404 ? 'not-registered' : 'server-error',
+      status: res.status,
+      retryAfter: Number.isFinite(data?.retryAfter) ? data.retryAfter : null,
+      message: typeof data?.error === 'string' ? data.error : null
+    };
+  } catch {
+    return { ok: false, reason: 'network' };
   }
 }

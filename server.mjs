@@ -22,10 +22,13 @@ import hotspotsHandler from './api/hotspots.js';
 import volcanoesHandler from './api/volcanoes.js';
 import widgetHandler from './api/widget.js';
 import badgeHandler from './api/badge.js';
+import facilitiesHandler from './api/facilities.js';
 import {
   pushHistoryHandler,
   pushPublicKeyHandler,
+  pushSelfTestHandler,
   pushSimulasiHandler,
+  pushSubscriptionHealthHandler,
   pushStatusHandler,
   pushSubscribeHandler,
   pushTestHandler,
@@ -63,10 +66,13 @@ const API_ROUTES = {
   '/api/volcanoes': volcanoesHandler,
   '/api/widget': widgetHandler,
   '/api/badge': badgeHandler,
+  '/api/facilities': facilitiesHandler,
   '/api/push/public-key': pushPublicKeyHandler,
   '/api/push/subscribe': pushSubscribeHandler,
   '/api/push/unsubscribe': pushUnsubscribeHandler,
   '/api/push/history': pushHistoryHandler,
+  '/api/push/subscription-health': pushSubscriptionHealthHandler,
+  '/api/push/self-test': pushSelfTestHandler,
   '/api/push/test': pushTestHandler,
   '/api/push/status': pushStatusHandler,
   '/api/push/simulasi': pushSimulasiHandler

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, Check, History, MapPin, Moon, Plus, Star, Trash, X } from 'lucide-react';
+import { BellRing, Check, Compass, HeartPulse, History, MapPin, Moon, Plus, RefreshCw, Siren, Star, Trash, X } from 'lucide-react';
 import {
   MAX_FAVORITE_LOCATIONS,
   NOTIFICATION_TYPES,
@@ -8,10 +8,25 @@ import {
   normalizeNotificationPreferences,
   removeFavoriteLocation
 } from '../../utils/notificationPrefs.js';
-import { fetchAlertHistory } from '../../utils/push.js';
+import {
+  detectEndpointChange,
+  fetchAlertHistory,
+  fetchSubscriptionHealth,
+  rememberEndpointFingerprint,
+  requestSelfTestAlarm,
+  storedEndpointFingerprint
+} from '../../utils/push.js';
 import { useModalA11y } from '../../hooks/useModalA11y.js';
+import { isInIndonesia, isSamePoint } from '../../utils/gpsLocation.js';
 
 const TYPE_LABELS = Object.fromEntries(NOTIFICATION_TYPES.map((t) => [t.key, t.label]));
+
+const DELIVERY_KIND_LABELS = {
+  ...TYPE_LABELS,
+  'uji-mandiri': 'Uji alarm mandiri',
+  'uji-admin': 'Uji alarm admin',
+  simulasi: 'Simulasi admin'
+};
 
 function formatHistoryTime(createdAt) {
   const date = new Date(createdAt);
@@ -51,17 +66,26 @@ export function NotificationSettingsModal({
   isOpen,
   onClose,
   location,
+  notificationCity,
+  gpsLocation,
+  onUseGpsForNotifications,
+  onClearGps,
   preferences,
   favorites = [],
   notificationsEnabled,
   onFavoritesChange,
   onSelectFavorite,
-  onSave
+  onSave,
+  onReregister
 }) {
   const [draft, setDraft] = useState(() => normalizeNotificationPreferences(preferences));
   const [favoriteMessage, setFavoriteMessage] = useState('');
+  const [gpsMessage, setGpsMessage] = useState('');
   const [saveState, setSaveState] = useState({ status: 'idle', message: '' });
   const [historyState, setHistoryState] = useState({ status: 'idle', items: [] });
+  const [healthState, setHealthState] = useState({ status: 'idle', health: null, endpointChanged: false });
+  const [selfTestState, setSelfTestState] = useState({ status: 'idle', message: '' });
+  const [reregisterState, setReregisterState] = useState({ status: 'idle', message: '' });
   const closeButtonRef = useRef(null);
   const dialogRef = useModalA11y({ isOpen, onClose, initialFocusRef: closeButtonRef });
 
@@ -80,18 +104,43 @@ export function NotificationSettingsModal({
     }
   }, []);
 
+  const loadHealth = useCallback(async () => {
+    setHealthState({ status: 'loading', health: null, endpointChanged: false });
+    const result = await fetchSubscriptionHealth();
+    if (result.ok) {
+      const change = detectEndpointChange(result.endpoint, storedEndpointFingerprint());
+      // Pengguna lama tanpa sidik jari: jadikan endpoint sehat ini patokan.
+      if (change === 'unknown' && result.health.registered) {
+        rememberEndpointFingerprint(result.endpoint);
+      }
+      setHealthState({
+        status: 'ok',
+        health: result.health,
+        endpointChanged: change === 'changed'
+      });
+    } else if (result.reason === 'no-subscription') {
+      setHealthState({ status: 'no-subscription', health: null, endpointChanged: false });
+    } else {
+      setHealthState({ status: 'error', health: null, endpointChanged: false });
+    }
+  }, []);
+
   // Setiap kali dibuka: samakan draf dengan pengaturan tersimpan, muat
-  // riwayat perangkat ini, dan pindahkan fokus ke dalam dialog.
+  // riwayat + kesehatan langganan perangkat ini, dan pindahkan fokus.
   useEffect(() => {
     if (!isOpen) return;
     setDraft(normalizeNotificationPreferences(preferences));
     setFavoriteMessage('');
+    setGpsMessage('');
     setSaveState({ status: 'idle', message: '' });
+    setSelfTestState({ status: 'idle', message: '' });
+    setReregisterState({ status: 'idle', message: '' });
     loadHistory();
+    loadHealth();
     // preferences sengaja tidak jadi dependensi: draf tidak boleh tertimpa
     // saat pengguna sedang mengubah toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, loadHistory]);
+  }, [isOpen, loadHistory, loadHealth]);
 
 
   if (!isOpen) return null;
@@ -121,9 +170,42 @@ export function NotificationSettingsModal({
       setFavoriteMessage('Lokasi saat ini sudah ada di favorit.');
     } else if (result.reason === 'full') {
       setFavoriteMessage(`Favorit sudah penuh (maks ${MAX_FAVORITE_LOCATIONS} lokasi). Hapus salah satu dulu.`);
+    } else if (location && !isInIndonesia(location.lat, location.lon)) {
+      setFavoriteMessage('Lokasi saat ini di luar wilayah Indonesia, jadi tidak bisa dijadikan favorit notifikasi GeoSiaga.');
     } else {
       setFavoriteMessage('Lokasi saat ini belum bisa ditambahkan. Pilih kota terlebih dahulu.');
     }
+  };
+
+  const gpsIsNotificationCity = Boolean(
+    gpsLocation && notificationCity && isSamePoint(gpsLocation, notificationCity)
+  );
+  const gpsOutsideIndonesia = Boolean(
+    gpsLocation && !isInIndonesia(gpsLocation.lat, gpsLocation.lon)
+  );
+
+  // Tindakan EKSPLISIT: hanya tombol ini (atau tambah favorit) yang
+  // mengirim koordinat GPS ke server notifikasi.
+  const handleUseGpsForNotifications = () => {
+    const result = onUseGpsForNotifications?.();
+    if (result?.ok) {
+      setGpsMessage(
+        `Lokasi GPS (${gpsLocation?.name || 'titik Anda'}) sekarang menjadi lokasi notifikasi. Koordinatnya dikirim ke server GeoSiaga saat pendaftaran notifikasi diperbarui.`
+      );
+    } else if (result?.reason === 'outside-indonesia') {
+      setGpsMessage('Lokasi GPS di luar wilayah Indonesia, jadi ditolak untuk notifikasi GeoSiaga.');
+    } else {
+      setGpsMessage('Belum ada lokasi GPS tersimpan. Aktifkan GPS lewat tombol kompas di header terlebih dahulu.');
+    }
+  };
+
+  const handleClearGps = () => {
+    const result = onClearGps?.();
+    setGpsMessage(
+      result?.wasNotificationCity
+        ? 'GPS terhapus dari perangkat ini. Pendaftaran lokasi notifikasi di server tidak berubah oleh penghapusan lokal ini; pilih kota lain bila ingin menggantinya.'
+        : 'Lokasi GPS tersimpan terhapus dari perangkat ini.'
+    );
   };
 
   const handleRemoveFavorite = (favorite) => {
@@ -150,6 +232,74 @@ export function NotificationSettingsModal({
       });
     }
   };
+
+  const handleSelfTest = async () => {
+    // Langkah konfirmasi: alarm sungguhan akan berbunyi di perangkat ini.
+    if (selfTestState.status !== 'confirm') {
+      setSelfTestState({
+        status: 'confirm',
+        message: 'Uji ini mengirim satu notifikasi berlabel UJI ke perangkat ini saja dan alarm akan berbunyi. Lanjutkan?'
+      });
+      return;
+    }
+    setSelfTestState({ status: 'sending', message: 'Mengirim uji alarm ke perangkat ini…' });
+    const result = await requestSelfTestAlarm();
+    if (result.ok) {
+      setSelfTestState({
+        status: 'done',
+        message: 'Uji alarm terkirim ke perangkat ini. Bila tidak berbunyi, periksa izin notifikasi dan mode jangan ganggu.'
+      });
+      loadHealth();
+    } else if (result.reason === 'rate-limited') {
+      const menit = result.retryAfter ? Math.max(1, Math.ceil(result.retryAfter / 60)) : null;
+      setSelfTestState({
+        status: 'error',
+        message: `Uji alarm dibatasi agar tidak disalahgunakan. Coba lagi${menit ? ` sekitar ${menit} menit lagi` : ' nanti'}.`
+      });
+    } else if (result.reason === 'not-registered' || result.reason === 'no-subscription') {
+      setSelfTestState({
+        status: 'error',
+        message: 'Perangkat ini belum terdaftar di server. Daftar ulang notifikasi di bawah, lalu coba lagi.'
+      });
+      loadHealth();
+    } else {
+      setSelfTestState({
+        status: 'error',
+        message: result.message || 'Uji alarm gagal dikirim. Periksa koneksi lalu coba lagi.'
+      });
+    }
+  };
+
+  const handleReregister = async () => {
+    setReregisterState({ status: 'saving', message: 'Mendaftarkan ulang perangkat ini…' });
+    try {
+      const result = onReregister
+        ? await onReregister()
+        : await onSave?.(normalizeNotificationPreferences(draft));
+      if (result?.ok) {
+        setReregisterState({
+          status: 'done',
+          message: result.message || 'Perangkat ini terdaftar ulang. Peringatan berikutnya memakai pendaftaran terbaru.'
+        });
+        loadHealth();
+        loadHistory();
+      } else {
+        setReregisterState({
+          status: 'error',
+          message: result?.message || 'Daftar ulang belum berhasil. Periksa koneksi dan izin notifikasi, lalu coba lagi.'
+        });
+      }
+    } catch {
+      setReregisterState({
+        status: 'error',
+        message: 'Daftar ulang gagal. Periksa koneksi lalu coba lagi.'
+      });
+    }
+  };
+
+  const needsReregister = healthState.endpointChanged ||
+    (healthState.status === 'ok' && healthState.health && !healthState.health.registered);
+  const canSelfTest = healthState.status === 'ok' && healthState.health?.registered;
 
   return (
     <div
@@ -249,9 +399,12 @@ export function NotificationSettingsModal({
             <BellRing size={15} color="var(--color-secondary)" /> Jenis peringatan
           </h4>
           <p style={hintStyle}>
-            Peringatan dikirim untuk lokasi saat ini
-            {location?.name ? ` (${location.name})` : ''} dan lokasi favorit Anda.
+            Peringatan dikirim untuk lokasi notifikasi
+            {notificationCity?.name ? ` (${notificationCity.name})` : location?.name ? ` (${location.name})` : ''} dan lokasi favorit Anda.
             Jenis yang dimatikan tidak akan dikirim ke perangkat ini.
+            {location?.isGps && !gpsIsNotificationCity
+              ? ' Lokasi GPS yang sedang ditampilkan hanya tersimpan di perangkat ini dan tidak dikirim ke server notifikasi, kecuali Anda menjadikannya lokasi notifikasi atau favorit di bawah.'
+              : ''}
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '1.1rem' }}>
             {NOTIFICATION_TYPES.map((type) => (
@@ -365,14 +518,64 @@ export function NotificationSettingsModal({
             </p>
           </div>
 
+          {/* Lokasi GPS presisi (opt-in, lokal) */}
+          <h4 style={sectionTitleStyle}>
+            <Compass size={15} color="var(--color-secondary)" /> Lokasi GPS presisi
+          </h4>
+          {gpsLocation ? (
+            <>
+              <p style={hintStyle}>
+                Tersimpan lokal di perangkat ini: {gpsLocation.name}
+                {gpsLocation.accuracy ? ` (akurasi ±${gpsLocation.accuracy} m)` : ''}.
+                {gpsIsNotificationCity
+                  ? ' Titik ini adalah lokasi notifikasi Anda karena Anda menjadikannya demikian.'
+                  : ' Titik ini belum dikirim ke server notifikasi.'}
+                {gpsOutsideIndonesia
+                  ? ' Titik ini di luar wilayah Indonesia, jadi tidak bisa dijadikan lokasi notifikasi/favorit.'
+                  : ''}
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+                <button
+                  type="button"
+                  onClick={handleUseGpsForNotifications}
+                  disabled={gpsIsNotificationCity || gpsOutsideIndonesia}
+                  className="flat-btn-secondary"
+                  style={{ minHeight: '38px', padding: '0.45rem 0.85rem', fontWeight: '700', fontSize: '0.8rem' }}
+                >
+                  <Compass size={15} strokeWidth={2.5} />
+                  <span>{gpsIsNotificationCity ? 'GPS sudah jadi lokasi notifikasi' : 'Jadikan GPS lokasi notifikasi'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearGps}
+                  className="flat-btn-secondary"
+                  style={{ minHeight: '38px', padding: '0.45rem 0.85rem', fontWeight: '700', fontSize: '0.8rem', color: 'var(--color-danger)' }}
+                >
+                  <Trash size={15} strokeWidth={2.2} />
+                  <span>Hapus GPS tersimpan</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <p style={hintStyle}>
+              Belum ada GPS tersimpan. Aktifkan lewat tombol kompas di header; koordinatnya
+              tersimpan lokal dan tidak otomatis dikirim ke server notifikasi.
+            </p>
+          )}
+          {gpsMessage ? (
+            <p role="status" style={{ ...hintStyle, color: 'var(--text-main)' }}>{gpsMessage}</p>
+          ) : null}
+
           {/* Lokasi favorit */}
           <h4 style={sectionTitleStyle}>
             <Star size={15} color="var(--color-accent)" /> Lokasi favorit ({favorites.length}/{MAX_FAVORITE_LOCATIONS})
           </h4>
           <p style={hintStyle}>
-            Selain lokasi saat ini, peringatan juga dikirim untuk lokasi favorit —
+            Selain lokasi notifikasi, peringatan juga dikirim untuk lokasi favorit —
             misalnya rumah keluarga. Klik nama lokasi untuk membuka wilayah itu.
-            Favorit tersimpan otomatis di perangkat ini.
+            Favorit tersimpan otomatis di perangkat ini dan dikirim ke server
+            notifikasi; menambahkan lokasi GPS saat ini ke favorit berarti
+            koordinat GPS itu ikut terkirim.
           </p>
           {favorites.length > 0 ? (
             <ul style={{ listStyle: 'none', margin: '0 0 0.6rem 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -454,6 +657,125 @@ export function NotificationSettingsModal({
           {favoriteMessage ? (
             <p role="status" style={{ ...hintStyle, margin: '0.5rem 0 0 0', color: 'var(--text-main)' }}>
               {favoriteMessage}
+            </p>
+          ) : null}
+
+          {/* Kesehatan langganan + uji alarm mandiri */}
+          <h4 style={{ ...sectionTitleStyle, marginTop: '1.1rem' }}>
+            <HeartPulse size={15} color="var(--color-secondary)" /> Kesehatan langganan perangkat ini
+          </h4>
+          {healthState.status === 'loading' || healthState.status === 'idle' ? (
+            <p style={hintStyle}>Memeriksa pendaftaran perangkat ini di server…</p>
+          ) : healthState.status === 'no-subscription' ? (
+            <p style={hintStyle}>
+              Perangkat ini belum punya langganan push. Aktifkan notifikasi lewat
+              tombol lonceng agar peringatan bisa terkirim.
+            </p>
+          ) : healthState.status === 'error' ? (
+            <div>
+              <p style={hintStyle}>
+                Kesehatan langganan gagal dimuat. Ini tidak membuktikan langganan
+                rusak — periksa koneksi lalu coba lagi.
+              </p>
+              <button
+                type="button"
+                onClick={loadHealth}
+                className="flat-btn-secondary"
+                style={{ minHeight: '36px', padding: '0.4rem 0.8rem', fontWeight: '700', fontSize: '0.8rem' }}
+              >
+                Periksa lagi
+              </button>
+            </div>
+          ) : (
+            <div
+              style={{
+                padding: '0.65rem 0.75rem',
+                border: 'var(--border-thick)',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-muted)',
+                marginBottom: '0.6rem'
+              }}
+            >
+              <p style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-main)', margin: 0, lineHeight: 1.45 }}>
+                {healthState.health.registered
+                  ? `Terdaftar di server${healthState.health.cityName ? ` untuk ${healthState.health.cityName}` : ''}${healthState.health.locationsCount ? ` (${healthState.health.locationsCount} lokasi)` : ''}.`
+                  : 'Tidak terdaftar di server — peringatan push tidak akan sampai ke perangkat ini.'}
+              </p>
+              <p style={{ ...hintStyle, margin: '0.35rem 0 0 0' }}>
+                {healthState.health.lastDeliveredAt
+                  ? `Pengiriman berhasil terakhir tercatat ${formatHistoryTime(healthState.health.lastDeliveredAt)}${healthState.health.lastDeliveryKind ? ` (${DELIVERY_KIND_LABELS[healthState.health.lastDeliveryKind] || healthState.health.lastDeliveryKind})` : ''}.`
+                  : 'Belum ada pengiriman berhasil yang tercatat untuk perangkat ini. Pencatatan ini baru dimulai, jadi kosong tidak otomatis berarti langganan rusak — gunakan uji alarm di bawah untuk membuktikannya.'}
+              </p>
+              {healthState.endpointChanged ? (
+                <p style={{ ...hintStyle, margin: '0.35rem 0 0 0', color: 'var(--color-danger)', fontWeight: '700' }}>
+                  Alamat langganan (endpoint) perangkat ini berubah sejak pendaftaran
+                  terakhir, misalnya karena browser merotasinya. Daftar ulang agar
+                  server memakai alamat terbaru.
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleSelfTest}
+              disabled={!canSelfTest || selfTestState.status === 'sending'}
+              className="flat-btn-secondary"
+              style={{ minHeight: '38px', padding: '0.45rem 0.85rem', fontWeight: '700', fontSize: '0.8rem' }}
+            >
+              <Siren size={15} strokeWidth={2.5} />
+              <span>
+                {selfTestState.status === 'sending'
+                  ? 'Mengirim uji…'
+                  : selfTestState.status === 'confirm'
+                    ? 'Ya, kirim uji alarm sekarang'
+                    : 'Uji alarm di perangkat ini'}
+              </span>
+            </button>
+            {needsReregister ? (
+              <button
+                type="button"
+                onClick={handleReregister}
+                disabled={reregisterState.status === 'saving'}
+                className="flat-btn-primary"
+                style={{ minHeight: '38px', padding: '0.45rem 0.85rem', fontWeight: '800', fontSize: '0.8rem' }}
+              >
+                <RefreshCw size={15} strokeWidth={2.5} />
+                <span>{reregisterState.status === 'saving' ? 'Mendaftarkan ulang…' : 'Daftar ulang perangkat ini'}</span>
+              </button>
+            ) : null}
+          </div>
+          {!canSelfTest && healthState.status === 'ok' ? (
+            <p style={{ ...hintStyle, margin: '0.5rem 0 0 0' }}>
+              Uji alarm hanya bisa dikirim ke perangkat yang sudah terdaftar, dan
+              hanya ke perangkat ini sendiri (maks 3 kali per jam).
+            </p>
+          ) : null}
+          {selfTestState.message ? (
+            <p
+              role="status"
+              style={{
+                ...hintStyle,
+                margin: '0.5rem 0 0 0',
+                color: selfTestState.status === 'error' ? 'var(--color-danger)' : 'var(--text-main)',
+                fontWeight: '600'
+              }}
+            >
+              {selfTestState.message}
+            </p>
+          ) : null}
+          {reregisterState.message ? (
+            <p
+              role="status"
+              style={{
+                ...hintStyle,
+                margin: '0.5rem 0 0 0',
+                color: reregisterState.status === 'error' ? 'var(--color-danger)' : 'var(--text-main)',
+                fontWeight: '600'
+              }}
+            >
+              {reregisterState.message}
             </p>
           ) : null}
 

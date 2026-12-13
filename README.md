@@ -157,6 +157,12 @@ flowchart TD
   - 😷 **Protokol Polusi Udara Ekstrem & Kabut Asap**
 - Direktori kontak instansi tanggap bencana: **Basarnas (115)**, **Ambulans (118/119)**, **Damkar (113)**, **Kepolisian (110)**, dan **PLN (123)**.
 
+### 11. Kesiapsiagaan Keluarga (Tas Siaga, Kontak WhatsApp, Fasilitas Terdekat)
+Tombol **Siaga Keluarga** di header membuka tiga tab (lazy-load dan ikut precache, jadi bisa dibuka offline):
+- 🎒 **Checklist tas siaga** persisten di perangkat (`localStorage`): item bawaan (air, makanan, obat/P3K, dokumen, senter, powerbank, pakaian, uang tunai, peluit, masker, dll), tambah/hapus item sendiri, centang, progres %, reset centang, dan pulihkan item bawaan. Data checklist tidak pernah dikirim ke server.
+- 👨‍👩‍👧 **Kontak keluarga lokal + bagikan lokasi via WhatsApp**: nama + nomor tersimpan hanya di perangkat (tidak dikirim ke server GeoSiaga), normalisasi nomor Indonesia `08...` → `62...`, validasi bentuk nomor yang longgar dan jujur (GeoSiaga tidak bisa memeriksa apakah nomor terdaftar di WhatsApp). Tombol WhatsApp hanya membuka tautan `wa.me` dengan teks terisi — koordinat + tautan peta OpenStreetMap + waktu GPS disimpan bila ada GPS, atau kota terpilih yang ditegaskan bukan titik persis. Tidak ada pesan terkirim otomatis; pengguna meninjau dan menekan kirim sendiri.
+- 🏥 **Fasilitas terdekat** (rumah sakit, pemadam kebakaran, polisi dalam radius 10 km dari lokasi tampilan) dari **OpenStreetMap via Overpass API**; titik kumpul evakuasi/pos tanggap bencana hanya tampil bila tag OSM-nya (`emergency=assembly_point`/`disaster_response`) benar-benar ada hasilnya. Pencarian hanya berjalan saat tombol ditekan: koordinat lokasi tampilan yang dibulatkan ke 3 angka desimal (±100 m) dikirim ke server GeoSiaga lalu diteruskan ke Overpass. Query lewat proxy server (`GET /api/facilities`) agar rate-limit Overpass aman (satu query gabungan, cache bersama 12 jam, permintaan serentak digabung, batas per IP, query templat tetap, User-Agent GeoSiaga); hasil juga di-cache di perangkat per titik bulat. Nama, jenis, jarak perkiraan garis lurus, alamat/telepon bila terpetakan, tautan peta OpenStreetMap, serta sumber + waktu ambil selalu ditampilkan. Keadaan gagal/timeout/kosong dinyatakan jujur: data OpenStreetMap hasil kontribusi sukarelawan bisa belum lengkap, dan tidak adanya hasil **bukan** berarti tidak ada fasilitas sungguhan — dalam keadaan darurat hubungi **112**.
+
 ---
 
 ## ⚡ Rekayasa Kinerja & Optimasi (Performance Engineering)
@@ -186,7 +192,7 @@ npm start          # jalankan server di http://localhost:3000 (port mengikuti pr
 ```
 
 Server ini menyajikan frontend hasil build (`dist/`) *sekaligus* seluruh API aplikasi
-(`/api/hotspots`, `/api/volcanoes`, `/api/widget`, `/api/badge`, notifikasi peringatan dini).
+(`/api/hotspots`, `/api/volcanoes`, `/api/widget`, `/api/badge`, `/api/facilities`, notifikasi peringatan dini).
 Kunci dibaca otomatis dari environment variable atau file `.env`.
 
 Kunci yang dibutuhkan (semua gratis, salin ke `.env` di folder proyek):
@@ -195,9 +201,12 @@ Kunci yang dibutuhkan (semua gratis, salin ke `.env` di folder proyek):
 |---|---|
 | `FIRMS_MAP_KEY` | Untuk data titik panas karhutla — registrasi gratis di https://firms.modaps.eosdis.nasa.gov/api/map_key/ . Tanpa kunci ini, fitur hotspot menampilkan status jujur "data satelit tidak tersedia" (tidak ada data palsu). |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Untuk notifikasi peringatan dini — dibuat sendiri lewat `npx web-push generate-vapid-keys`. Tanpa kunci ini, aplikasi tetap jalan normal tanpa notifikasi. |
+| `ADMIN_WEBHOOK_URL` (opsional) | URL webhook admin untuk kabar sumber data gagal berulang/pulih (tanpa nilai default; cooldown anti-spam `ADMIN_WEBHOOK_COOLDOWN_MIN`, default 60 menit). Kesehatan pemantau juga tampil jujur di panel Status Sumber Data dan `GET /api/push/status`. Cadangan harian data push tersimpan di `data/backups/` (retensi `PUSH_BACKUP_RETENTION`, default 7). |
 
-Data gempa (BMKG), cuaca & kualitas udara (Open-Meteo), dan status gunung api (halaman resmi
-MAGMA ESDM) tidak membutuhkan kunci API sama sekali.
+Data gempa (BMKG), cuaca & kualitas udara (Open-Meteo), status gunung api (halaman resmi
+MAGMA ESDM), dan fasilitas terdekat (OpenStreetMap/Overpass) tidak membutuhkan kunci API sama
+sekali. Endpoint Overpass bisa diganti lewat env opsional `OVERPASS_API_URL` (harus https;
+tanpa env ini dipakai instance publik `overpass-api.de`).
 
 Catatan:
 - `/api/og` (kartu preview sosial media) hanya tersedia bila di-host di Vercel — fitur lain tidak terpengaruh.
@@ -243,6 +252,7 @@ Suara alarm mengikuti pengaturan notifikasi perangkat masing-masing.
   - PVMBG / MAGMA Indonesia (Pusat Vulkanologi & Mitigasi Bencana Geologi)
   - NASA FIRMS (Fire Information for Resource Management System)
   - Open-Meteo Weather & Air Quality API
+  - OpenStreetMap (Overpass API untuk fasilitas terdekat, Nominatim untuk nama tempat GPS)
 
 ---
 

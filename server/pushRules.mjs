@@ -435,6 +435,78 @@ export function historyForEndpoint(subscribers, endpoint) {
   return appendHistoryEntries(sub.history, []);
 }
 
+// --- Kesehatan langganan: pengiriman berhasil terakhir per perangkat ---
+// Field aditif di skema v2 (tanpa naik versi): lastDeliveredAt/lastDeliveryKind.
+// Record lama tanpa field ini berarti "belum tercatat", bukan "gagal".
+
+export const DELIVERY_KINDS = [...PUSH_TYPES, 'uji-mandiri', 'uji-admin', 'simulasi'];
+
+function normalizeDeliveryHealth(record) {
+  const at = typeof record?.lastDeliveredAt === 'string' &&
+    !Number.isNaN(Date.parse(record.lastDeliveredAt))
+    ? new Date(record.lastDeliveredAt).toISOString()
+    : null;
+  return {
+    lastDeliveredAt: at,
+    lastDeliveryKind: at && DELIVERY_KINDS.includes(record?.lastDeliveryKind)
+      ? record.lastDeliveryKind
+      : null
+  };
+}
+
+/**
+ * Terapkan catatan pengiriman berhasil (Map/objek endpoint -> {at, kind})
+ * ke daftar langganan di tempat. Waktu tidak pernah mundur; endpoint yang
+ * tidak dikenal diabaikan. Mengembalikan jumlah record yang berubah.
+ */
+export function applyDeliveryHealth(subscribers, deliveries) {
+  const entries = deliveries instanceof Map
+    ? deliveries
+    : new Map(Object.entries(deliveries || {}));
+  let updated = 0;
+  for (const sub of Array.isArray(subscribers) ? subscribers : []) {
+    const delivery = entries.get(sub?.endpoint);
+    if (!delivery) continue;
+    const atMs = typeof delivery.at === 'number' ? delivery.at : Date.parse(delivery.at);
+    if (!Number.isFinite(atMs)) continue;
+    const currentMs = sub.lastDeliveredAt ? Date.parse(sub.lastDeliveredAt) : NaN;
+    if (Number.isFinite(currentMs) && currentMs >= atMs) continue;
+    sub.lastDeliveredAt = new Date(atMs).toISOString();
+    sub.lastDeliveryKind = DELIVERY_KINDS.includes(delivery.kind) ? delivery.kind : null;
+    updated++;
+  }
+  return updated;
+}
+
+/**
+ * Kesehatan langganan milik satu endpoint saja, tanpa endpoint/kunci.
+ * Endpoint tak dikenal -> registered:false agar klien bisa menawarkan
+ * pendaftaran ulang (endpoint sendiri adalah rahasia perangkat pemanggil).
+ */
+export function subscriptionHealthForEndpoint(subscribers, endpoint) {
+  const empty = {
+    registered: false,
+    lastDeliveredAt: null,
+    lastDeliveryKind: null,
+    city: null,
+    locationsCount: 0,
+    updatedAt: null
+  };
+  if (typeof endpoint !== 'string' || !endpoint) return empty;
+  const sub = (Array.isArray(subscribers) ? subscribers : []).find((s) => s?.endpoint === endpoint);
+  if (!sub) return empty;
+  const migrated = migrateSubscriber(sub);
+  if (!migrated) return empty;
+  return {
+    registered: true,
+    lastDeliveredAt: migrated.lastDeliveredAt,
+    lastDeliveryKind: migrated.lastDeliveryKind,
+    city: migrated.city,
+    locationsCount: migrated.locations.length,
+    updatedAt: migrated.updatedAt
+  };
+}
+
 /**
  * Migrasi aman satu record langganan (lama atau v2) ke skema v2.
  * Record lama tanpa field baru mendapat default semua-aktif dan
@@ -460,6 +532,7 @@ export function migrateSubscriber(record, now = new Date()) {
     locations: normalizeLocations(record.locations, city),
     preferences: normalizePreferences(record.preferences),
     history: appendHistoryEntries(record.history, []),
+    ...normalizeDeliveryHealth(record),
     updatedAt
   };
 }
@@ -499,6 +572,8 @@ export function buildSubscriptionRecord({ existing, subscription, city, preferen
       ? basePreferences
       : normalizePreferences(preferences, basePreferences),
     history: previous ? previous.history : [],
+    lastDeliveredAt: previous ? previous.lastDeliveredAt : null,
+    lastDeliveryKind: previous ? previous.lastDeliveryKind : null,
     updatedAt: new Date(now).toISOString()
   };
 }

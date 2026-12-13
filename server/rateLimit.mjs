@@ -18,9 +18,16 @@ export const RATE_LIMIT_CLASSES = {
   subscribe: { max: 20, windowMs: 10 * MINUTE },
   unsubscribe: { max: 20, windowMs: 10 * MINUTE },
   history: { max: 60, windowMs: 10 * MINUTE },
+  // Uji alarm mandiri: sangat ketat per IP di lapisan ini, dan handler
+  // menambah batas per endpoint (3/jam) agar tidak bisa dipakai spam.
+  selfTest: { max: 10, windowMs: 10 * MINUTE },
   admin: { max: 20, windowMs: 10 * MINUTE },
   status: { max: 60, windowMs: 10 * MINUTE },
   publicKey: { max: 120, windowMs: 10 * MINUTE },
+  // Fasilitas terdekat: tiap permintaan bisa memicu query Overpass,
+  // jadi jauh lebih ketat dari API publik umum. Cache server 12 jam +
+  // cache perangkat membuat batas ini longgar untuk pemakaian wajar.
+  facilities: { max: 30, windowMs: 10 * MINUTE },
   api: { max: 600, windowMs: 10 * MINUTE }
 };
 
@@ -30,11 +37,14 @@ export function rateLimitClassForPath(pathname) {
   switch (pathname) {
     case '/api/push/subscribe': return 'subscribe';
     case '/api/push/unsubscribe': return 'unsubscribe';
-    case '/api/push/history': return 'history';
+    case '/api/push/history':
+    case '/api/push/subscription-health': return 'history';
+    case '/api/push/self-test': return 'selfTest';
     case '/api/push/test':
     case '/api/push/simulasi': return 'admin';
     case '/api/push/status': return 'status';
     case '/api/push/public-key': return 'publicKey';
+    case '/api/facilities': return 'facilities';
     default: return 'api';
   }
 }

@@ -1,11 +1,23 @@
-import React from 'react';
-import { HeartPulse, Bike, Footprints, Baby, Wind, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { HeartPulse, Bike, Footprints, Baby, Wind, ShieldCheck, TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
 import { calculateEcoHealthScore } from '../../utils/healthIndex';
 import { translations } from '../../utils/i18n';
 import { DataSourceBadge } from '../common/DataSourceBadge';
 import { combineMeta } from '../../utils/dataMeta.js';
+import {
+  ecoDateKey,
+  ecoTrendForCity,
+  loadEcoHistory,
+  recordEcoSnapshot,
+  saveEcoHistory
+} from '../../utils/ecoTrend.js';
 
-export function EcoHealthCard({ aqiData, weatherData, loading }) {
+// Grafik tren hanya dimuat saat pengguna membukanya (lazy-load).
+const EcoTrendChart = lazy(() =>
+  import('../charts/EcoTrendChart.jsx').then((m) => ({ default: m.EcoTrendChart }))
+);
+
+export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
   const t = translations;
 
   
@@ -19,6 +31,35 @@ export function EcoHealthCard({ aqiData, weatherData, loading }) {
   const health = calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25);
   const meta = combineMeta([aqiData?.meta, weatherData?.meta].filter(Boolean), 'Open-Meteo (cuaca + kualitas udara)');
   const dataTersedia = Boolean(aqiData?.current && weatherData?.current);
+  // Snapshot harian hanya dari data segar: data lama/gagal tidak boleh
+  // menjadi "riwayat" seolah teramati hari ini.
+  const dataSegar = dataTersedia && !meta.stale && !meta.error && Boolean(meta.fetchedAt);
+  const timeZone = weatherData?.timezone || weatherData?.meta?.timezone || null;
+  const todayKey = ecoDateKey(new Date(), timeZone);
+  const [showTrend, setShowTrend] = useState(false);
+  const [ecoHistory, setEcoHistory] = useState(() => loadEcoHistory());
+
+  useEffect(() => {
+    if (!dataSegar || !location || !todayKey) return;
+    setEcoHistory((prev) => {
+      const next = recordEcoSnapshot(prev, {
+        location,
+        score: health.score,
+        dateKey: todayKey,
+        recordedAt: meta.fetchedAt
+      });
+      if (JSON.stringify(next) === JSON.stringify(prev)) return prev;
+      return saveEcoHistory(next);
+    });
+    // health.score + meta.fetchedAt menandai data segar baru; location
+    // diwakili koordinatnya agar ganti kota mencatat kota yang benar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataSegar, health.score, meta.fetchedAt, location?.lat, location?.lon, location?.name, todayKey]);
+
+  const trendSeries = useMemo(
+    () => (location && todayKey ? ecoTrendForCity(ecoHistory, location, todayKey) : []),
+    [ecoHistory, location, todayKey]
+  );
 
   if (!dataTersedia && !loading) {
     return (
@@ -196,6 +237,27 @@ export function EcoHealthCard({ aqiData, weatherData, loading }) {
             <li>PM2.5 dipakai untuk estimasi ekuivalensi rokok pasif harian, bukan bobot skor.</li>
           </ul>
         </details>
+
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowTrend((value) => !value)}
+            aria-expanded={showTrend}
+            className="flat-btn-secondary"
+            style={{ minHeight: '36px', padding: '0.4rem 0.85rem', fontSize: '0.8rem', fontWeight: '800' }}
+          >
+            <TrendingUp size={15} strokeWidth={2.5} />
+            <span>Tren Eco-Health 7 hari (perangkat ini)</span>
+            {showTrend ? <ChevronUp size={15} strokeWidth={2.5} /> : <ChevronDown size={15} strokeWidth={2.5} />}
+          </button>
+          {showTrend ? (
+            <div style={{ marginTop: '0.85rem' }}>
+              <Suspense fallback={<p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', margin: 0 }}>Memuat grafik tren…</p>}>
+                <EcoTrendChart series={trendSeries} locationName={location?.name || ''} />
+              </Suspense>
+            </div>
+          ) : null}
+        </div>
 
       </div>
       <DataSourceBadge meta={meta} />

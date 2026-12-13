@@ -53,6 +53,24 @@ export function isValidQuake(q) {
   );
 }
 
+/**
+ * URL shakemap HANYA dari field "Shakemap" yang benar-benar ada di umpan
+ * BMKG. Pemeriksaan umpan publik (13 Des 2026): autogempa.json memuat
+ * Shakemap (mis. "20261212182316.mmi.jpg") + Dirasakan; gempaterkini.json
+ * tidak memuat keduanya; gempadirasakan.json memuat Dirasakan tanpa
+ * Shakemap. Nama berkas divalidasi ketat (basename gambar saja) agar
+ * nilai umpan yang rusak/jahat tidak menjadi URL sembarang; field
+ * kosong/tidak dikenal -> null, dan UI menyatakan shakemap tidak
+ * tersedia, bukan menebak URL.
+ */
+export function shakemapUrl(value) {
+  if (typeof value !== 'string') return null;
+  const filename = value.trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpg|jpeg|png)$/i.test(filename)) return null;
+  if (filename.includes('..')) return null;
+  return `https://data.bmkg.go.id/DataMKG/TEWS/${filename}`;
+}
+
 function parseCoordinates(value) {
   const [latStr, lonStr] = String(value || '').split(',');
   return { lat: Number.parseFloat(latStr), lon: Number.parseFloat(lonStr) };
@@ -74,7 +92,9 @@ function formatBmkgQuake(g, idx, prefix) {
     wilayah: g?.Wilayah || 'Indonesia',
     // Ketiadaan field Potensi BUKAN berarti aman.
     potensi: g?.Potensi || POTENSI_TIDAK_DIKETAHUI,
-    dirasakan: g?.Dirasakan || '-',
+    // Dirasakan kosong ("" di autogempa) bukan laporan resmi apa pun.
+    dirasakan: typeof g?.Dirasakan === 'string' && g.Dirasakan.trim() ? g.Dirasakan.trim() : '-',
+    shakemap: shakemapUrl(g?.Shakemap),
     sumber: 'BMKG'
   };
   return isValidQuake(quake) ? quake : null;
@@ -110,7 +130,6 @@ export async function fetchLatestEarthquake(forceRefresh = false) {
     if (!gempa) throw new Error('BMKG tidak mengembalikan data gempa terkini');
     const formatted = formatBmkgQuake(gempa, 0, null);
     if (!formatted) throw new Error('Data gempa BMKG tidak valid');
-    formatted.shakemap = gempa.Shakemap ? `https://data.bmkg.go.id/DataMKG/TEWS/${gempa.Shakemap}` : null;
     const result = withMeta(formatted, metaSegar(BMKG_SOURCE, formatted.epoch));
     apiCache.set(cacheKey, result, 60 * 1000);
     return result;

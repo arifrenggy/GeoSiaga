@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Activity, AlertTriangle, ShieldCheck, MapPin, Clock, ChevronDown, ChevronUp, List } from 'lucide-react';
 import { getEarthquakeColor } from '../../utils/aqi';
 import { translations } from '../../utils/i18n';
 import { DataSourceBadge } from '../common/DataSourceBadge';
+import { calculateDistance } from '../../utils/geo.js';
+import { estimateMmi, formatMmiEstimate, MMI_ESTIMATE_LABEL } from '../../utils/mmi.js';
 
-export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, loading }) {
+export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, loading, location }) {
   const [showList, setShowList] = useState(false);
+  const [shakemapFailed, setShakemapFailed] = useState(false);
+  useEffect(() => { setShakemapFailed(false); }, [earthquake?.shakemap]);
   const t = translations;
 
   
@@ -92,6 +96,76 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
         <span>{earthquake.wilayah}</span>
       </div>
 
+      {/* Jarak + perkiraan guncangan di lokasi pengguna (kota/GPS) */}
+      {location && Number.isFinite(location.lat) && Number.isFinite(location.lon) ? (() => {
+        const distanceKm = calculateDistance(location.lat, location.lon, earthquake.lat, earthquake.lon);
+        const estimate = Number.isFinite(distanceKm)
+          ? estimateMmi({ magnitude: earthquake.magnitude, depth: earthquake.depth, distanceKm })
+          : null;
+        return (
+          <div style={{
+            padding: '0.7rem 0.85rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-muted)',
+            border: 'var(--border-thick)',
+            marginBottom: '1rem',
+            fontSize: '0.825rem',
+            fontWeight: '600',
+            color: 'var(--text-main)',
+            lineHeight: 1.55
+          }}>
+            {Number.isFinite(distanceKm) ? (
+              <div>
+                Sekitar {Math.round(distanceKm)} km dari {location.name}
+                {location.isGps ? ' (lokasi GPS Anda)' : ''}.
+              </div>
+            ) : null}
+            {estimate ? (
+              <div>
+                Perkiraan guncangan di {location.name}: <strong>{formatMmiEstimate(estimate)}</strong>.
+                Guncangan nyata bisa berbeda tergantung kondisi tanah dan bangunan.
+              </div>
+            ) : (
+              <div>
+                Perkiraan guncangan di {location.name} tidak dapat dihitung karena data
+                kedalaman atau jarak tidak tersedia — GeoSiaga tidak mengarang angka
+                ({MMI_ESTIMATE_LABEL}).
+              </div>
+            )}
+            {earthquake.dirasakan && earthquake.dirasakan !== '-' ? (
+              <div>
+                Dirasakan menurut laporan BMKG: <strong>{earthquake.dirasakan}</strong> (data resmi BMKG).
+              </div>
+            ) : null}
+          </div>
+        );
+      })() : null}
+
+      {/* Shakemap resmi BMKG: hanya bila field Shakemap ada di umpan */}
+      {earthquake.shakemap && !shakemapFailed ? (
+        <figure style={{ margin: '0 0 1rem 0' }}>
+          <a href={earthquake.shakemap} target="_blank" rel="noreferrer">
+            <img
+              src={earthquake.shakemap}
+              alt={`Peta guncangan (shakemap) BMKG untuk gempa M ${earthquake.magnitude} di ${earthquake.wilayah}`}
+              loading="lazy"
+              onError={() => setShakemapFailed(true)}
+              style={{ width: '100%', borderRadius: 'var(--radius-md)', border: 'var(--border-thick)', display: 'block' }}
+            />
+          </a>
+          <figcaption style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '600', marginTop: '0.4rem', lineHeight: 1.45 }}>
+            Peta guncangan (shakemap) resmi BMKG untuk gempa ini ({earthquake.date} - {earthquake.time}).
+            Sumber: BMKG. Ketuk gambar untuk ukuran penuh.
+          </figcaption>
+        </figure>
+      ) : (
+        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', margin: '0 0 1rem 0', lineHeight: 1.5 }}>
+          {shakemapFailed
+            ? 'Gambar shakemap BMKG gagal dimuat (jaringan). Ini bukan berarti guncangannya ringan — periksa laporan resmi BMKG.'
+            : 'Shakemap BMKG tidak tersedia pada umpan untuk gempa ini.'}
+        </p>
+      )}
+
       {/* Tsunami Status & List Toggle */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div style={{
@@ -151,6 +225,20 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
                   <span style={{ fontWeight: '800', color: color, marginRight: '6px' }}>M {q.magnitude}</span>
                   <span style={{ color: 'var(--text-main)', fontWeight: '600' }}>{q.wilayah}</span>
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.62rem', marginLeft: '6px', fontWeight: '600' }}>{q.sumber || 'BMKG'}</span>
+                  {location && Number.isFinite(location.lat) && Number.isFinite(location.lon) ? (() => {
+                    const d = calculateDistance(location.lat, location.lon, q.lat, q.lon);
+                    const est = Number.isFinite(d)
+                      ? estimateMmi({ magnitude: q.magnitude, depth: q.depth, distanceKm: d })
+                      : null;
+                    return est ? (
+                      <span
+                        title={`Perkiraan guncangan di ${location.name}: ${formatMmiEstimate(est)}`}
+                        style={{ color: 'var(--text-muted)', fontSize: '0.62rem', marginLeft: '6px', fontWeight: '700' }}
+                      >
+                        ≈MMI {est.roman} (perkiraan)
+                      </span>
+                    ) : null;
+                  })() : null}
                 </div>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', whiteSpace: 'nowrap', fontWeight: '500' }}>{q.time}</span>
               </button>
