@@ -28,6 +28,9 @@ export const RATE_LIMIT_CLASSES = {
   // jadi jauh lebih ketat dari API publik umum. Cache server 12 jam +
   // cache perangkat membuat batas ini longgar untuk pemakaian wajar.
   facilities: { max: 30, windowMs: 10 * MINUTE },
+  // Status aman: menulis data per perangkat; longgar untuk sinkronisasi
+  // ulang setelah offline, tetap terbatas untuk mencegah spam.
+  safetyStatus: { max: 60, windowMs: 10 * MINUTE },
   api: { max: 600, windowMs: 10 * MINUTE }
 };
 
@@ -45,6 +48,7 @@ export function rateLimitClassForPath(pathname) {
     case '/api/push/status': return 'status';
     case '/api/push/public-key': return 'publicKey';
     case '/api/facilities': return 'facilities';
+    case '/api/safety-status': return 'safetyStatus';
     default: return 'api';
   }
 }

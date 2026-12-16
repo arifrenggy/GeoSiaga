@@ -138,6 +138,26 @@ Lihat [Penafian Keselamatan](#penafian-keselamatan).
   sedang penuh/timeout, aplikasi menampilkan kegagalan secara jujur — bukan
   daftar kosong yang menyesatkan — dan hasil sukses di-cache 12 jam.
 
+### GeoSiaga Siaga Desa — Tahap 1
+
+- **Mode Darurat satu layar**: apa yang terjadi (sumber resmi BMKG), jarak
+  kejadian dari lokasi Anda, perkiraan guncangan berlabel perkiraan,
+  langkah tindakan, fasilitas terdekat, dan telepon 112. Terbuka dari panel
+  Siaga Desa, banner alarm, atau tautan notifikasi darurat; bagian yang
+  datanya tersimpan tetap bekerja offline. Tanpa data kejadian, layar
+  menyatakan apa adanya — tidak mengklaim keadaan aman.
+- **Status Saya Aman / Butuh Bantuan offline**: status tersimpan dulu di
+  perangkat lengkap dengan waktu, lalu tersinkron ke server saat online.
+  Status hanya ditandai terkirim setelah server mengonfirmasi; antrean
+  offline ditampilkan jujur sebagai belum terkirim. Koordinat yang terkirim
+  dibulatkan ±100 m dengan id perangkat anonim, dan hanya bila Anda menekan
+  tombol status.
+- **Mode latihan simulasi**: skenario gempa contoh berlabel jelas
+  **LATIHAN / SIMULASI** di semua layar, teks bagikan, dan notifikasi lokal.
+  Latihan hanya berjalan di perangkat yang menekan tombolnya — bukan alarm
+  untuk pengguna lain — dan diakhiri ringkasan latihan. Status latihan
+  ditandai terpisah di server agar tidak tercampur kejadian nyata.
+
 ### Keandalan & kepercayaan
 
 - **Panel status sumber data**: kesehatan BMKG, Open-Meteo, NASA FIRMS, dan
@@ -339,6 +359,7 @@ Endpoint bertanda 🔒 membutuhkan header `x-sim-key` yang cocok dengan
 | GET | `/api/push/status` | Status watcher, kesehatan sumber data, dan jumlah langganan |
 | POST | `/api/push/test` 🔒 | Uji alarm admin ke semua pelanggan |
 | POST | `/api/push/simulasi` 🔒 | Simulasi darurat berlabel SIMULASI ke semua pelanggan |
+| POST | `/api/safety-status` | Sinkronisasi status Saya Aman / Butuh Bantuan per perangkat anonim (idempoten; status latihan ditandai `isTraining`) |
 
 `api/og.jsx` (gambar Open Graph dinamis) hanya tersedia pada deployment Vercel
 dan tidak dilayani server mandiri.
@@ -387,10 +408,12 @@ Aturan mainnya:
   siaga, kontak keluarga, tren Eco-Health) tersimpan di `localStorage`
   peramban Anda dan tidak dikirim ke server, kecuali lokasi/preferensi yang
   memang diperlukan untuk mengirim notifikasi.
-- **Data server** hanya berupa langganan push: endpoint perangkat, kunci push
-  peramban, kota/lokasi pilihan, preferensi, dan riwayat peringatan perangkat
-  itu. Riwayat dan kesehatan langganan hanya dapat dibaca oleh endpoint
-  pemiliknya.
+- **Data server** berupa langganan push (endpoint perangkat, kunci push
+  peramban, kota/lokasi pilihan, preferensi, riwayat peringatan perangkat
+  itu) dan status aman yang Anda kirim sendiri lewat tombol status: id
+  perangkat anonim, jenis status, waktu, label wilayah, dan titik lokasi
+  yang dibulatkan ±100 m. Status latihan ditandai terpisah. Riwayat dan
+  kesehatan langganan hanya dapat dibaca oleh endpoint pemiliknya.
 - **Fasilitas terdekat**: koordinat dibulatkan ±100 m di klien dan server
   sebelum diteruskan ke OpenStreetMap/Overpass.
 - Berhenti berlangganan menghapus langganan Anda dari server.
@@ -402,10 +425,10 @@ npm test
 ```
 
 Suite pengujian memakai test runner bawaan Node (`node --test`) dan saat ini
-berisi **118 pengujian** yang mencakup aturan anti-false-alarm, migrasi dan
+berisi **169 pengujian** yang mencakup aturan anti-false-alarm, migrasi dan
 validasi langganan, preferensi/jam tenang, kesehatan sumber dan cadangan,
 perkiraan MMI, GPS dan privasi lokasi, kesiapsiagaan keluarga, fasilitas
-terdekat (termasuk cermin Overpass), serta kejujuran data basi. Seluruhnya harus
+terdekat (termasuk cermin Overpass), status aman offline dan mode latihan Siaga Desa, serta kejujuran data basi. Seluruhnya harus
 lolos sebelum perubahan digabungkan ke `main`.
 
 ## Deployment

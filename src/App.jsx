@@ -37,7 +37,8 @@ import { SourceStatusPanel } from './components/common/SourceStatusPanel';
 import { makeMeta, sourceStatus } from './utils/dataMeta.js';
 import { zoneLabel } from './utils/timezone.js';
 import { calculateDistance } from './utils/geo.js';
-import { Download, AlertTriangle, X, Loader2, WifiOff } from 'lucide-react';
+import { Download, AlertTriangle, X, Loader2, WifiOff, ShieldAlert, GraduationCap } from 'lucide-react';
+import { syncSafetyStatus } from './utils/safetyStatus.js';
 
 // Lazy load heavy components for peak initial load speed & performance
 const AqiChart = lazy(() =>
@@ -94,6 +95,11 @@ const FamilyPreparednessModal = lazy(() =>
   import('./components/common/FamilyPreparednessModal').then((m) => ({
     default: m.FamilyPreparednessModal
   }))
+);
+// Siaga Desa Tahap 1: Mode Darurat satu layar + status aman offline +
+// mode latihan. Lazy + precache agar tetap terbuka offline.
+const EmergencyMode = lazy(() =>
+  import('./components/common/EmergencyMode').then((m) => ({ default: m.EmergencyMode }))
 );
 
 // Loading Fallback Component
@@ -166,12 +172,18 @@ export function App() {
     // pemicu dari klik notifikasi darurat: ?alarm=1
     if (params.get('alarm') === '1') {
       nyalakanAlarm({ title: 'PERINGATAN DARURAT', body: 'Buka panel bencana untuk detail kejadian di wilayah Anda.' });
+      setEmergencyMode('darurat');
+    }
+    // tautan langsung mode latihan (hanya di perangkat ini): ?latihan=1
+    if (params.get('latihan') === '1') {
+      setEmergencyMode('latihan');
     }
     // pesan live dari service worker saat push darurat masuk & halaman terbuka
     const onSwMessage = (event) => {
       if (event.data && event.data.type === 'geosiaga-urgent') {
         const p = event.data.payload || {};
         nyalakanAlarm({ title: p.title || 'PERINGATAN DARURAT', body: p.body || '' });
+        setEmergencyMode('darurat');
       }
     };
     navigator.serviceWorker?.addEventListener('message', onSwMessage);
@@ -211,6 +223,8 @@ export function App() {
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isGpsConsentOpen, setIsGpsConsentOpen] = useState(false);
   const [isFamilyPreparednessOpen, setIsFamilyPreparednessOpen] = useState(false);
+  // null | 'darurat' | 'latihan'
+  const [emergencyMode, setEmergencyMode] = useState(null);
 
   // PWA Prompt
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -340,6 +354,8 @@ export function App() {
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
+      // Status aman yang tertahan offline tersinkron begitu sinyal kembali.
+      syncSafetyStatus({}).catch(() => {});
       // Koneksi kembali: langsung sedot data terbaru (mode siaga terbatas)
       loadData(true);
       // Daftarkan background sync: begitu sinyal hidup lagi di lain waktu
@@ -487,6 +503,8 @@ export function App() {
   };
 
   useEffect(() => {
+    // Antrean status aman dari sesi offline sebelumnya: coba kirim sekarang.
+    syncSafetyStatus({}).catch(() => {});
     loadEarthquakeData();
     // Status aktivitas gunung api real-time dari MAGMA ESDM (via /api/volcanoes)
     refreshVolcanoStatuses().then((meta) => { setVolcanoMeta(meta); setVolcanoStatusTick((n) => n + 1); });
@@ -643,6 +661,26 @@ export function App() {
     loadData(true);
   };
 
+  /**
+   * Mode latihan Siaga Desa: hanya di perangkat ini. Notifikasi lokal (bila
+   * izin sudah ada) dan getar berlabel LATIHAN; tidak ada alarm massal.
+   */
+  const handleStartTraining = () => {
+    triggerHaptic([120, 80, 120]);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('LATIHAN / SIMULASI GeoSiaga', {
+          body: 'Latihan gempa dimulai di HP Anda. Ini bukan kejadian nyata. Buka Mode Darurat latihan dan tandai status Anda.',
+          icon: '/icons/icon-192.png',
+          tag: 'geosiaga-latihan'
+        });
+      } catch {
+        // Notifikasi lokal gagal tidak menggagalkan latihan di layar.
+      }
+    }
+    setEmergencyMode('latihan');
+  };
+
   const handleFocusQuake = (quake) => {
     if (quake && quake.lat && quake.lon) {
       selectCity({
@@ -702,6 +740,14 @@ export function App() {
           <div style={{ fontSize: 13, marginTop: 4, opacity: 0.95 }}>
             {(alarmPesan && alarmPesan.body) || 'Segera periksa informasi bencana di dasbor.'}
           </div>
+          <button
+            onClick={() => setEmergencyMode('darurat')}
+            style={{
+              marginTop: 10, marginRight: 8, padding: '8px 22px', fontWeight: 800, cursor: 'pointer',
+              background: '#7f1d1d', color: '#fff', border: '1px solid #fff', borderRadius: 999
+            }}>
+            Buka Mode Darurat
+          </button>
           <button
             onClick={() => { hentikanAlarm(); setAlarmAktif(false); setAlarmPesan(null); }}
             style={{
@@ -820,6 +866,21 @@ export function App() {
         </Suspense>
       )}
 
+      {/* Siaga Desa Tahap 1: Mode Darurat / mode latihan */}
+      {emergencyMode && (
+        <Suspense fallback={null}>
+          <EmergencyMode
+            isOpen={Boolean(emergencyMode)}
+            mode={emergencyMode}
+            onClose={() => setEmergencyMode(null)}
+            location={location}
+            gpsLocation={gpsLocation}
+            earthquake={latestEarthquake}
+            isOnline={isOnline}
+          />
+        </Suspense>
+      )}
+
       {/* Lazy Loaded Embed Widget Modal */}
       {isWidgetOpen && (
         <Suspense fallback={null}>
@@ -926,6 +987,73 @@ export function App() {
           </div>
         </div>
       )}
+
+      {/* Siaga Desa Tahap 1: pintu masuk Mode Darurat & latihan */}
+      <section
+        aria-label="GeoSiaga Siaga Desa"
+        style={{
+          border: '2px solid var(--color-danger)',
+          backgroundColor: 'var(--color-danger-bg)',
+          borderRadius: 'var(--radius-lg)',
+          padding: '0.9rem 1rem',
+          marginBottom: '1rem',
+          display: 'grid',
+          gap: '0.65rem'
+        }}
+      >
+        <div>
+          <strong style={{ fontSize: '1rem', display: 'block' }}>GeoSiaga Siaga Desa</strong>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>
+            Mode Darurat satu layar: apa yang terjadi, seberapa dekat, harus ke mana, dan tombol
+            Saya Aman / Butuh Bantuan yang bekerja offline lalu tersinkron.
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => setEmergencyMode('darurat')}
+            style={{
+              flex: '1 1 200px',
+              minHeight: 52,
+              borderRadius: 'var(--radius-md)',
+              border: 'none',
+              backgroundColor: '#b91c1c',
+              color: '#fff',
+              fontWeight: 900,
+              fontSize: '1rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem'
+            }}
+          >
+            <ShieldAlert size={20} /> Buka Mode Darurat
+          </button>
+          <button
+            onClick={handleStartTraining}
+            style={{
+              flex: '1 1 200px',
+              minHeight: 52,
+              borderRadius: 'var(--radius-md)',
+              border: '2px solid #b45309',
+              backgroundColor: 'var(--color-accent-bg)',
+              color: '#92400e',
+              fontWeight: 900,
+              fontSize: '1rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem'
+            }}
+          >
+            <GraduationCap size={20} /> Mulai Latihan Simulasi
+          </button>
+        </div>
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          Latihan hanya berjalan di HP ini dan selalu berlabel LATIHAN / SIMULASI. Bukan alarm untuk pengguna lain.
+        </span>
+      </section>
 
       <SourceStatusPanel items={sourceItems} />
 
