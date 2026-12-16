@@ -2,6 +2,7 @@ import React from 'react';
 import { Flame, Compass, ChevronRight, AlertTriangle, ShieldCheck, Wind } from 'lucide-react';
 import { getHazeStatus } from '../../utils/karhutla.js';
 import { firmsDetectionText } from '../../utils/firmsAge.js';
+import { firmsSatelliteLabel } from '../../utils/firmsSatellite.js';
 import { translations } from '../../utils/i18n.js';
 import { DataSourceBadge } from '../common/DataSourceBadge.jsx';
 
@@ -35,11 +36,15 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
   const totalInIndo = karhutlaData.allHotspots?.length || 0;
   const isSatelliteAvailable = karhutlaData.available === true;
 
-  const aqi = airQualityData?.current?.aqi || 0;
-  const pm25 = airQualityData?.current?.pm25 || airQualityData?.current?.pm2_5 || 0;
+  const aqi = Number.isFinite(airQualityData?.current?.aqi) ? airQualityData.current.aqi : null;
+  const pm25Raw = airQualityData?.current?.pm25 ?? airQualityData?.current?.pm2_5;
+  const pm25 = Number.isFinite(pm25Raw) ? pm25Raw : null;
+  const windowDays = Number.isFinite(karhutlaData.days) ? karhutlaData.days : 3;
 
-  // Evaluasi Status Kabut Asap Terkini
-  const { isHazeActive, isVeryNear } = getHazeStatus(nearest, aqi, pm25);
+  // Evaluasi Status Kabut Asap Terkini. Bila titik terdekat dekat tetapi
+  // data udara kosong, status asap belum dapat dipastikan — bukan "bersih".
+  const { isHazeActive, isVeryNear } = getHazeStatus(nearest, aqi ?? 0, pm25 ?? 0);
+  const hazeKnown = isSatelliteAvailable && !(nearest && nearest.distanceKm <= 150 && (aqi === null || pm25 === null));
 
   const isHighRisk = fdrs.code === 'TINGGI' || fdrs.code === 'EKSTREM' || fdrs.code === 'HIGH' || fdrs.code === 'EXTREME';
   const isModerateRisk = fdrs.code === 'SEDANG' || fdrs.code === 'MODERATE';
@@ -49,8 +54,8 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
   let statusTextColor = 'var(--text-main)';
   let statusIcon = <ShieldCheck size={16} color="var(--color-primary)" />;
   let statusMessage = nearest
-    ? 'Terdeteksi titik kebakaran lahan sangat dekat (' + nearest.distanceKm + ' km). Risiko asap pekat tinggi.'
-    : 'Tidak ada titik panas satelit yang terdeteksi di sekitar lokasi Anda.';
+    ? 'Titik panas terdekat berjarak ' + nearest.distanceKm + ' km (' + firmsDetectionText(nearest) + '). Deteksi ' + windowDays + ' hari terakhir, bukan hanya hari ini.'
+    : 'Tidak ada titik panas satelit yang terdeteksi di sekitar lokasi Anda dalam deteksi ' + windowDays + ' hari terakhir.';
 
   if (isHazeActive) {
     statusBannerBg = 'var(--color-danger-bg)';
@@ -70,6 +75,14 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
     statusTextColor = '#b45309';
     statusIcon = <AlertTriangle size={16} color="#b45309" />;
     statusMessage = `STATUS WASPADA: Semak & alang-alang mulai mengering. Hindari pembakaran sampah di ${location.name}.`;
+  }
+
+  if (isSatelliteAvailable && !hazeKnown && !isHazeActive) {
+    statusBannerBg = 'var(--bg-subtle)';
+    statusBorder = 'var(--border-flat)';
+    statusTextColor = 'var(--text-muted)';
+    statusIcon = <AlertTriangle size={16} color="#94a3b8" />;
+    statusMessage = 'Status kabut asap belum dapat dipastikan karena data kualitas udara belum tersedia. Titik panas terdekat berjarak ' + nearest.distanceKm + ' km (' + firmsDetectionText(nearest) + '), deteksi ' + windowDays + ' hari terakhir.';
   }
 
   // Status jujur saat data satelit tidak tersedia (key belum diset / NASA FIRMS down)
@@ -103,8 +116,11 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
             <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
               {t.karhutlaTitle}
             </h3>
-            <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600' }}>
+            <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600', display: 'block' }}>
               {t.karhutlaSubtitle}
+            </span>
+            <span style={{ fontSize: '0.725rem', color: '#b45309', fontWeight: '800', display: 'block' }}>
+              Deteksi {windowDays} hari terakhir — titik di bawah belum tentu kebakaran hari ini.
             </span>
           </div>
         </div>
@@ -138,6 +154,18 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
             }}>
               <Wind size={12} strokeWidth={2.5} />
               <span>{t.hazeActiveBadge}</span>
+            </span>
+          ) : !hazeKnown ? (
+            <span style={{
+              fontSize: '0.725rem',
+              fontWeight: '800',
+              padding: '4px 10px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(148, 163, 184, 0.15)',
+              color: '#64748b',
+              border: '1px solid #94a3b8'
+            }}>
+              <span>STATUS ASAP BELUM TERSEDIA</span>
             </span>
           ) : (
             <span style={{
@@ -195,7 +223,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
                 {nearest.locationLabel}
               </strong>
               <span style={{ fontSize: '0.775rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600', marginTop: '0.1rem' }}>
-                {nearest.satellite} · {firmsDetectionText(nearest)} · Confidence {nearest.confidence}
+                {firmsSatelliteLabel(nearest.satellite)} · Umur deteksi: {firmsDetectionText(nearest)} · Confidence {nearest.confidence}
               </span>
               <div style={{ marginTop: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Compass size={16} color="var(--color-primary)" />
@@ -256,7 +284,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
             whiteSpace: 'nowrap'
           }}
         >
-          <span>{t.allHotspotsBtn} ({totalInIndo})</span>
+          <span>{t.allHotspotsBtn} ({totalInIndo}, {windowDays} hari terakhir)</span>
           <ChevronRight size={14} />
         </button>
       </div>

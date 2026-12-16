@@ -23,6 +23,7 @@ import volcanoesHandler from './api/volcanoes.js';
 import widgetHandler from './api/widget.js';
 import badgeHandler from './api/badge.js';
 import facilitiesHandler from './api/facilities.js';
+import bmkgWeatherHandler from './api/bmkg-weather.js';
 import {
   pushHistoryHandler,
   pushPublicKeyHandler,
@@ -66,7 +67,8 @@ const API_ROUTES = {
   '/api/volcanoes': volcanoesHandler,
   '/api/widget': widgetHandler,
   '/api/badge': badgeHandler,
-  '/api/facilities': facilitiesHandler,
+    '/api/facilities': facilitiesHandler,
+  '/api/bmkg-weather': bmkgWeatherHandler,
   '/api/push/public-key': pushPublicKeyHandler,
   '/api/push/subscribe': pushSubscribeHandler,
   '/api/push/unsubscribe': pushUnsubscribeHandler,

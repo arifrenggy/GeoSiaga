@@ -33,8 +33,8 @@ const dictionaryId = {
 
   // EcoHealth Card
   ecoTitle: 'Kondisi Lingkungan Hidup',
-  ecoSubtitle: 'Indeks komposit kualitas udara, suhu panas, dan radiasi UV',
-  ecoScoreTitle: 'SKOR KUALITAS LINGKUNGAN',
+  ecoSubtitle: 'Skor perkiraan GeoSiaga (bukan indeks resmi) dari US AQI, kenyamanan termal, dan radiasi UV',
+  ecoScoreTitle: 'SKOR ECO-HEALTH (PERKIRAAN GEOSIAGA)',
   exposure: 'Paparan',
   cigsUnit: 'batang rokok/hari',
   cleanAir: 'Udara Bersih',
@@ -45,9 +45,9 @@ const dictionaryId = {
 
   // Air Quality Card
   aqiTitle: 'Kualitas Udara',
-  aqiSubtitle: 'Indeks Standar Pencemar Udara (ISPU & US-AQI)',
+  aqiSubtitle: 'US AQI (Open-Meteo, model Copernicus) — bukan ISPU',
   mainParticulate: 'Partikulat PM2.5',
-  standardLabel: 'Standar US-EPA & ISPU',
+  standardLabel: 'Standar US AQI (Open-Meteo, model Copernicus)',
   aqiGood: 'Baik',
   aqiModerate: 'Sedang',
   aqiUnhealthySensitive: 'Tidak Sehat bagi Kelompok Sensitif',
@@ -90,13 +90,13 @@ const dictionaryId = {
 
   // Karhutla & Wildfire Card
   karhutlaTitle: 'Indeks Kebakaran Hutan & Lahan (Karhutla)',
-  karhutlaSubtitle: 'Data FDRS BMKG · Satelit NASA FIRMS · Deteksi Kabut Asap Lintas Wilayah',
+  karhutlaSubtitle: 'Estimasi kerawanan GeoSiaga · Satelit NASA FIRMS (deteksi 3 hari terakhir) · Kabut asap lintas wilayah',
   karhutlaCardHeader: 'STATUS KARHUTLA & KABUT ASAP',
   hazeActiveBadge: 'Terdeteksi Paparan Asap',
   hazeCleanBadge: 'Kabut Asap: Bersih / Aman',
   landLocalBadge: 'Lahan Setempat',
   nearestHotspotLabel: 'Titik Panas Terdekat',
-  noHotspotsNearby: 'Tidak terdeteksi titik panas dalam radius 400 km.',
+  noHotspotsNearby: 'Tidak terdeteksi titik panas dalam deteksi 3 hari terakhir di sekitar lokasi Anda.',
   landConditionTitle: 'Tingkat Kerawanan Kebakaran Lahan (FDRS)',
   fdrsExplExplanation: '*Catatan: Status "Lahan Aman" berarti tanah & vegetasi setempat lembab dan aman dari kebakaran langsung, namun udara tetap dapat terpapar kabut asap kiriman dari titik api tetangga.',
   allHotspotsBtn: 'Lihat Semua Titik Panas',
@@ -107,7 +107,7 @@ const dictionaryId = {
   waspadaAlertMsg: 'STATUS WASPADA: Semak & alang-alang mulai mengering. Hindari pembakaran sampah.',
   hotspotsNearby: 'Titik Panas Satelit (400 km)',
   activeHotspots: 'Titik Panas Terdeteksi',
-  satelliteSource: 'Sumber Satelit: NASA FIRMS (VIIRS & MODIS)',
+  satelliteSource: 'Sumber Satelit: NASA FIRMS (VIIRS & MODIS), deteksi 3 hari terakhir',
   fdrsIndex: 'Tingkat Kerawanan FDRS',
   fdrsLow: 'Rendah (Aman)',
   fdrsModerate: 'Sedang (Waspada)',
@@ -115,7 +115,7 @@ const dictionaryId = {
   fdrsExtreme: 'Ekstrem (Sangat Rawan)',
   hazeStatus: 'Status Kabut Asap',
   hazeActive: 'Terpapar Kabut Asap',
-  hazeNone: 'Udara Bebas Asap',
+  hazeNone: 'Tidak terdeteksi kabut asap',
   viewKarhutlaList: 'Lihat Daftar Karhutla',
 
   // Volcano Card
@@ -154,12 +154,12 @@ const dictionaryId = {
 
   // Forecast & Charts
   aqiTrend: 'Tren Kualitas Udara (24 Jam)',
-  aqiTrendSubtitle: 'Riwayat fluktuasi per jam (ISPU & US-EPA)',
+  aqiTrendSubtitle: 'Riwayat fluktuasi per jam (US AQI, Open-Meteo/Copernicus)',
   forecast7Title: 'Prakiraan Cuaca 7 Hari',
   forecast7Subtitle: 'Proyeksi cuaca mingguan & potensi hujan',
   chartAqiTitle: 'Tren Kualitas Udara 24 Jam',
   chartTempTitle: 'Tren Suhu 24 Jam',
-  metricAqi: 'Indeks AQI',
+  metricAqi: 'US AQI',
   metricPm25: 'Partikel PM2.5',
   avg24h: 'Rata-rata 24 Jam',
   peak24h: 'Puncak Tertinggi',
@@ -186,7 +186,7 @@ const dictionaryId = {
 
   // Footer & Common
   footerTitle: 'GeoSiaga: Pantauan Lingkungan Hidup & Mitigasi Bencana Real-Time',
-  footerSources: 'Sumber Data Resmi: BMKG (Meteorologi, Klimatologi & Geofisika), PVMBG / Magma Indonesia (Aktivitas Gunung Api), NASA FIRMS (Satelit Titik Panas Karhutla), dan Open-Meteo / Copernicus (Kualitas Udara ISPU & AQI).',
+  footerSources: 'Sumber Data: BMKG (Meteorologi, Klimatologi & Geofisika), PVMBG / Magma Indonesia (Aktivitas Gunung Api), NASA FIRMS (Satelit Titik Panas Karhutla, deteksi 3 hari terakhir), dan Open-Meteo / Copernicus (Cuaca & Kualitas Udara US AQI — bukan ISPU).',
   treatCoffee: 'Traktir Kopi',
   embedWidget: 'Pasang Widget',
   repoLink: 'GitHub Repository',

@@ -1,7 +1,7 @@
 import { apiCache } from '../utils/apiCache.js';
 import { makeMeta, withMeta } from '../utils/dataMeta.js';
 import { timezoneForLongitude, parseNaiveLocalToEpoch } from '../utils/timezone.js';
-import { freshCached, staleFallback, validLatLon } from './shared.js';
+import { freshCached, staleFallback } from './shared.js';
 
 export const WEATHER_SOURCE = 'Open-Meteo (cuaca)';
 
@@ -11,7 +11,14 @@ function numOrNull(value) {
 }
 
 export async function fetchWeatherData(lat, lon, forceRefresh = false) {
-  const { lat: safeLat, lon: safeLon } = validLatLon(lat, lon);
+  // Koordinat tidak valid tidak boleh diam-diam menjadi Jakarta:
+  // kembalikan null agar kartu menampilkan data tidak tersedia.
+  const safeLat = Number(lat);
+  const safeLon = Number(lon);
+  if (!Number.isFinite(safeLat) || !Number.isFinite(safeLon) || safeLat < -90 || safeLat > 90 || safeLon < -180 || safeLon > 180) {
+    console.warn('Koordinat cuaca tidak valid; data cuaca tidak dimuat.');
+    return null;
+  }
   const cacheKey = `weather_${safeLat.toFixed(3)}_${safeLon.toFixed(3)}`;
 
   if (!forceRefresh) {
@@ -39,7 +46,9 @@ export async function fetchWeatherData(lat, lon, forceRefresh = false) {
     const formatted = {
       current: {
         temp: Math.round(current.temperature_2m),
+        tempExact: Math.round(current.temperature_2m * 10) / 10,
         feelsLike: numOrNull(current.apparent_temperature) === null ? null : Math.round(current.apparent_temperature),
+        feelsLikeExact: numOrNull(current.apparent_temperature) === null ? null : Math.round(current.apparent_temperature * 10) / 10,
         humidity: numOrNull(current.relative_humidity_2m),
         precipitation: numOrNull(current.precipitation),
         weatherCode: numOrNull(current.weather_code),

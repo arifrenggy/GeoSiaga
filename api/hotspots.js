@@ -4,7 +4,8 @@ export const config = {
 
 /**
  * Serverless: Titik Panas (Hotspot) Karhutla Real-Time
- * Sumber: NASA FIRMS VIIRS SNPP NRT (https://firms.modaps.eosdis.nasa.gov/)
+ * Sumber: NASA FIRMS VIIRS (SNPP, NOAA-20, NOAA-21) & MODIS (Terra/Aqua) NRT,
+ * deteksi 3 hari terakhir secara bawaan (HOTSPOT_DAYS).
  * Membutuhkan environment variable FIRMS_MAP_KEY (registrasi gratis di
  * https://firms.modaps.eosdis.nasa.gov/api/map_key/)
  *
@@ -23,7 +24,7 @@ async function inti(request) {
   }
 
   try {
-    // Bounding box Indonesia (Sumatera s.d. Papua), data 24 jam terakhir.
+    // Bounding box Indonesia (Sumatera s.d. Papua), deteksi beberapa hari terakhir.
     // Beberapa produk satelit digabung karena tiap produk bisa kosong sementara
     // (VIIRS kadang tidak mengembalikan baris walau MODIS ada), agar peta tidak
     // tampil kosong padahal deteksi resmi tersedia.
@@ -159,10 +160,28 @@ function normalizeConfidence(raw) {
   return 'l';
 }
 
-function mapSatellite(raw) {
+// Kode satelit mentah FIRMS -> nama jelas. VIIRS: N20/N21/N(SNPP);
+// MODIS: Aqua/Terra. Kode tak dikenal dikembalikan apa adanya, nilai
+// kosong tidak ditebak menjadi satelit tertentu.
+export function mapSatellite(raw) {
   const v = String(raw || '').trim();
-  const map = { 'N': 'VIIRS SNPP', 'NPP': 'VIIRS SNPP', 'JPSS-1': 'VIIRS NOAA-20', '1': 'VIIRS NOAA-20' };
-  return map[v] || v || 'VIIRS SNPP';
+  const map = {
+    'N20': 'VIIRS NOAA-20',
+    'NOAA-20': 'VIIRS NOAA-20',
+    'JPSS-1': 'VIIRS NOAA-20',
+    'N21': 'VIIRS NOAA-21',
+    'NOAA-21': 'VIIRS NOAA-21',
+    'JPSS-2': 'VIIRS NOAA-21',
+    'N': 'VIIRS SNPP',
+    'NPP': 'VIIRS SNPP',
+    'SNPP': 'VIIRS SNPP',
+    'S-NPP': 'VIIRS SNPP',
+    'Aqua': 'MODIS Aqua',
+    'AQUA': 'MODIS Aqua',
+    'Terra': 'MODIS Terra',
+    'TERRA': 'MODIS Terra'
+  };
+  return map[v] || v || 'Satelit tidak diketahui';
 }
 
 // Saring mutu sedang & tinggi, urutkan dari radiasi api terkuat, lalu padatkan

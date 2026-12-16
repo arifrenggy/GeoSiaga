@@ -3,7 +3,7 @@ import { makeMeta, withMeta } from '../utils/dataMeta.js';
 import { timezoneForLongitude, parseNaiveLocalToEpoch } from '../utils/timezone.js';
 import { freshCached, staleFallback, validLatLon } from './shared.js';
 
-export const AQI_SOURCE = 'Open-Meteo (kualitas udara)';
+export const AQI_SOURCE = 'Open-Meteo (US AQI, model Copernicus)';
 
 function numOrNull(value, digits = null) {
   const n = Number(value);
@@ -12,7 +12,13 @@ function numOrNull(value, digits = null) {
 }
 
 export async function fetchAirQualityData(lat, lon, forceRefresh = false) {
-  const { lat: safeLat, lon: safeLon } = validLatLon(lat, lon);
+  const coords = validLatLon(lat, lon);
+  if (!coords) {
+    // Koordinat tidak valid: jangan ambil data kota lain.
+    console.warn('Koordinat kualitas udara tidak valid, data tidak diambil:', lat, lon);
+    return null;
+  }
+  const { lat: safeLat, lon: safeLon } = coords;
   const cacheKey = `aqi_${safeLat.toFixed(3)}_${safeLon.toFixed(3)}`;
 
   if (!forceRefresh) {

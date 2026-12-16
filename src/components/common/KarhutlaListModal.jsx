@@ -3,6 +3,7 @@ import { Flame, X, Search, Satellite, Thermometer, Zap, MapPin } from 'lucide-re
 import { calculateDistance } from '../../utils/geo';
 import { useModalA11y } from '../../hooks/useModalA11y.js';
 import { firmsDetectionText } from '../../utils/firmsAge.js';
+import { firmsSatelliteLabel } from '../../utils/firmsSatellite.js';
 
 const REGIONS = ['Semua', 'Sumatera', 'Kalimantan', 'Bali & Nusa Tenggara', 'Maluku & Papua'];
 const CONFIDENCE_FILTERS = [
@@ -11,7 +12,7 @@ const CONFIDENCE_FILTERS = [
   { id: 'MODERATE', label: 'Sedang (70-85%)' }
 ];
 
-export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotspot, hotspots = [], unavailable = false, error = null }) {
+export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotspot, hotspots = [], unavailable = false, error = null, days = 3 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('Semua');
   const [confidenceFilter, setConfidenceFilter] = useState('ALL');
@@ -32,7 +33,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
   const filteredHotspots = useMemo(() => {
     return hotspotsWithDistance.filter((h) => {
       const matchSearch = (h.locationLabel || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (h.satellite || '').toLowerCase().includes(searchTerm.toLowerCase());
+                          firmsSatelliteLabel(h.satellite).toLowerCase().includes(searchTerm.toLowerCase());
       const matchRegion = selectedRegion === 'Semua' || h.island === selectedRegion;
 
       let matchConfidence = true;
@@ -89,7 +90,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
                 Daftar Titik Panas & Pantauan Karhutla
               </h3>
               <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-                Observasi Satelit VIIRS SNPP, NOAA-20 & MODIS (Near Real-Time)
+                Deteksi {days} hari terakhir — VIIRS SNPP, VIIRS NOAA-20, VIIRS NOAA-21 & MODIS Terra/Aqua (NASA FIRMS)
               </span>
             </div>
           </div>
@@ -226,11 +227,11 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
                     </div>
 
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', display: 'block', marginTop: '0.15rem' }}>
-                      {firmsDetectionText(h)}
+                      Umur deteksi: {firmsDetectionText(h)}
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.35rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}><Satellite size={12} /> {h.satellite}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}><Satellite size={12} /> {firmsSatelliteLabel(h.satellite)}</span>
                       {h.brightnessK != null && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}><Thermometer size={12} /> {h.brightnessK} K</span>}
                       {h.frpMw != null && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}><Zap size={12} /> {h.frpMw} MW</span>}
                     </div>
@@ -260,7 +261,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
           fontSize: '0.725rem',
           color: 'var(--text-muted)'
         }}>
-          <span>Sumber: NASA FIRMS (VIIRS/MODIS) & FDRS BMKG</span>
+          <span>Sumber: NASA FIRMS (VIIRS/MODIS), deteksi {days} hari terakhir</span>
           <button
             onClick={onClose}
             className="flat-btn-secondary"

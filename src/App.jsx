@@ -29,6 +29,7 @@ import {
 } from './utils/notificationPrefs.js';
 import { playDisasterAlarm, mulaiAlarm, hentikanAlarm, aktifkanAlarmSetelahInteraksi } from './utils/alarm';
 import { fetchWeatherData } from './services/weather';
+import { fetchBmkgWeather } from './services/bmkgWeather';
 import { fetchAirQualityData } from './services/airQuality';
 import { fetchLatestEarthquake, fetchAllEarthquakes } from './services/bmkg';
 import { i18n } from './utils/i18n';
@@ -135,6 +136,7 @@ export function App() {
   } = useGeolocation();
 
   const [weatherData, setWeatherData] = useState(null);
+  const [bmkgWeather, setBmkgWeather] = useState(null);
   const [airQualityData, setAirQualityData] = useState(null);
   const [latestEarthquake, setLatestEarthquake] = useState(null);
   const [recentEarthquakes, setRecentEarthquakes] = useState([]);
@@ -503,6 +505,9 @@ export function App() {
       setWeatherData(cachedWeather);
       setAirQualityData(cachedAqi);
       fetchKarhutlaData(location.lat, location.lon, cachedWeather, false).then((data) => { if (masihBerlaku()) setKarhutlaData(data); });
+      fetchBmkgWeather(location.lat, location.lon, false)
+        .then((bmkg) => { if (masihBerlaku()) setBmkgWeather(bmkg); })
+        .catch(() => {});
       setLoading(false);
       // Revalidate in background silently
       Promise.all([
@@ -521,6 +526,10 @@ export function App() {
     // 2. If not in cache or forced, show loading and fetch parallel
     setLoading(true);
     try {
+      // Pembanding BMKG jalan paralel, tidak menahan kartu cuaca utama.
+      fetchBmkgWeather(location.lat, location.lon, force)
+        .then((bmkg) => { if (masihBerlaku()) setBmkgWeather(bmkg); })
+        .catch(() => {});
       const [weather, aqi] = await Promise.all([
         fetchWeatherData(location.lat, location.lon, force),
         fetchAirQualityData(location.lat, location.lon, force)
@@ -928,7 +937,7 @@ export function App() {
       {/* Row 1: AQI, Weather, Quake */}
       <div className="dashboard-grid-3">
         <AqiCard data={airQualityData} loading={loading} />
-        <WeatherCard data={weatherData} locationName={location.name} loading={loading} />
+        <WeatherCard data={weatherData} locationName={location.name} location={location} bmkg={bmkgWeather} loading={loading} />
         <EarthquakeCard
           earthquake={latestEarthquake}
           recentQuakes={recentEarthquakes}

@@ -1,7 +1,12 @@
 /**
  * Koordinat gunung api tambahan dari daftar MAGMA ESDM yang belum ada di
- * INDONESIA_VOLCANOES. Sumber koordinat: OpenStreetMap (natural=volcano),
+ * INDONESIA_VOLCANOES. Sumber koordinat awal: OpenStreetMap (natural=volcano),
  * akurasi terukur sekitar 0,8 km terhadap 29 gunung yang sudah ada di aplikasi.
+ * Sembilan gunung yang dilengkapi 2026-12-16 (Bur Ni Telong, Dieng, Hobal,
+ * Ile Werung, Inielika, Kie Besi, Lamongan, Lereboleng, Peut Sague) memakai
+ * koordinat Smithsonian Global Volcanism Program (GVP); nomor GVP dicatat di
+ * komentar tiap entri. Nama mengikuti MAGMA (mis. Ile Werung, Peut Sague),
+ * varian GVP (Iliwerung, Peuet Sague) disimpan sebagai aliases untuk pencocokan.
  * dangerRadiusKm 0 = radius bahaya resmi belum diketahui, jadi tidak dipakai
  * untuk peringatan zona bahaya.
  */
@@ -84,6 +89,20 @@ export const VOLCANO_TAMBAHAN = [
     dangerRadiusKm: 0,
     radiusBelumDiketahui: true,
   },
+  // Koordinat Smithsonian GVP vn=261050 (Bur ni Telong).
+  {
+    id: 'bur-ni-telong',
+    name: 'Gunung Bur Ni Telong',
+    province: 'Aceh',
+    region: 'Sumatera',
+    lat: 4.769,
+    lon: 96.821,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
   {
     id: 'colo',
     name: 'Gunung Colo',
@@ -91,6 +110,20 @@ export const VOLCANO_TAMBAHAN = [
     region: 'Sulawesi',
     lat: -0.16239,
     lon: 121.60108,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
+  // Koordinat Smithsonian GVP vn=263200 (Dieng Volcanic Complex).
+  {
+    id: 'dieng',
+    name: 'Gunung Dieng',
+    province: 'Jawa Tengah',
+    region: 'Jawa',
+    lat: -7.2,
+    lon: 109.879,
     elevation: null,
     type: 'Gunung api',
     statusLevel: 0,
@@ -162,6 +195,35 @@ export const VOLCANO_TAMBAHAN = [
     dangerRadiusKm: 0,
     radiusBelumDiketahui: true,
   },
+  // Koordinat Smithsonian GVP vn=264250, fitur Hobal (kerucut bawah laut Iliwerung).
+  {
+    id: 'hobal',
+    name: 'Gunung Hobal',
+    province: 'Nusa Tenggara Timur',
+    region: 'Bali & Nusa Tenggara',
+    lat: -8.5381,
+    lon: 123.5919,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
+  // Koordinat Smithsonian GVP vn=264250 (Iliwerung); nama MAGMA: Ile Werung.
+  {
+    id: 'ile-werung',
+    name: 'Gunung Ile Werung',
+    aliases: ['Iliwerung'],
+    province: 'Nusa Tenggara Timur',
+    region: 'Bali & Nusa Tenggara',
+    lat: -8.532,
+    lon: 123.573,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
   {
     id: 'ili-boleng',
     name: 'Gunung Ili Boleng',
@@ -175,13 +237,14 @@ export const VOLCANO_TAMBAHAN = [
     dangerRadiusKm: 0,
     radiusBelumDiketahui: true,
   },
+  // Koordinat Smithsonian GVP vn=264090 (Inielika).
   {
-    id: 'ili-lewotolok',
-    name: 'Gunung Ili Lewotolok',
+    id: 'inielika',
+    name: 'Gunung Inielika',
     province: 'Nusa Tenggara Timur',
     region: 'Bali & Nusa Tenggara',
-    lat: -8.27276,
-    lon: 123.50674,
+    lat: -8.73,
+    lon: 120.98,
     elevation: null,
     type: 'Gunung api',
     statusLevel: 0,
@@ -240,13 +303,42 @@ export const VOLCANO_TAMBAHAN = [
     dangerRadiusKm: 0,
     radiusBelumDiketahui: true,
   },
+  // Koordinat Smithsonian GVP vn=268070 (Kie Besi/Makian).
   {
-    id: 'lewotobi-laki',
-    name: 'Gunung Lewotobi Laki',
-    province: 'laki - Nusa Tenggara Timur',
+    id: 'kie-besi',
+    name: 'Gunung Kie Besi',
+    province: 'Maluku Utara',
+    region: 'Maluku',
+    lat: 0.32,
+    lon: 127.4,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
+  // Koordinat Smithsonian GVP vn=263320 (Lamongan).
+  {
+    id: 'lamongan',
+    name: 'Gunung Lamongan',
+    province: 'Jawa Timur',
+    region: 'Jawa',
+    lat: -7.981,
+    lon: 113.341,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
+  // Koordinat Smithsonian GVP vn=264200 (Lereboleng).
+  {
+    id: 'lereboleng',
+    name: 'Gunung Lereboleng',
+    province: 'Nusa Tenggara Timur',
     region: 'Bali & Nusa Tenggara',
-    lat: -8.53745,
-    lon: 122.76758,
+    lat: -8.365,
+    lon: 122.833,
     elevation: null,
     type: 'Gunung api',
     statusLevel: 0,
@@ -273,6 +365,21 @@ export const VOLCANO_TAMBAHAN = [
     region: 'Sulawesi',
     lat: 1.35316,
     lon: 124.86289,
+    elevation: null,
+    type: 'Gunung api',
+    statusLevel: 0,
+    dangerRadiusKm: 0,
+    radiusBelumDiketahui: true,
+  },
+  // Koordinat Smithsonian GVP vn=261030 (Peuet Sague); nama MAGMA: Peut Sague.
+  {
+    id: 'peut-sague',
+    name: 'Gunung Peut Sague',
+    aliases: ['Peuet Sague'],
+    province: 'Aceh',
+    region: 'Sumatera',
+    lat: 4.903,
+    lon: 96.289,
     elevation: null,
     type: 'Gunung api',
     statusLevel: 0,

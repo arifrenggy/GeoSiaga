@@ -12,18 +12,23 @@ export default function handler(request) {
     const bersih = (v, max = 50) => String(v || '').replace(/[\u0000-\u001f]/g, '').slice(0, max);
     const city = bersih(searchParams.get('city')) || 'Nusantara';
     const province = bersih(searchParams.get('province')) || 'Indonesia';
-    const aqiParam = searchParams.get('aqi');
-    const aqiNumRaw = aqiParam === null ? null : Math.min(999, Math.max(0, parseInt(aqiParam, 10) || 0));
+    const parseNumParam = (name, min, max) => {
+      const raw = searchParams.get(name);
+      if (raw === null || raw.trim() === '') return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : null;
+    };
+    const aqiNumRaw = parseNumParam('aqi', 0, 999);
     const aqi = aqiNumRaw === null ? '--' : String(aqiNumRaw);
-    const aqiStatus = aqiNumRaw === null ? 'Buka aplikasi' : aqiNumRaw > 300 ? 'Berbahaya' : aqiNumRaw > 200 ? 'Sangat Tidak Sehat' : aqiNumRaw > 150 ? 'Tidak Sehat' : aqiNumRaw > 100 ? 'Sensitif' : aqiNumRaw > 50 ? 'Sedang' : 'Baik';
-    const tempParam = searchParams.get('temp');
-    const temp = tempParam === null ? '--' : String(Math.min(60, Math.max(-50, parseInt(tempParam, 10) || 0)));
-    const weather = bersih(searchParams.get('weather'), 40) || 'Data terbaru di aplikasi';
-    const quake = bersih(searchParams.get('quake'), 60) || 'cek data BMKG di aplikasi';
+    const aqiStatus = aqiNumRaw === null ? 'Belum tersedia' : aqiNumRaw > 300 ? 'Berbahaya' : aqiNumRaw > 200 ? 'Sangat Tidak Sehat' : aqiNumRaw > 150 ? 'Tidak Sehat' : aqiNumRaw > 100 ? 'Sensitif' : aqiNumRaw > 50 ? 'Sedang' : 'Baik';
+    const tempNum = parseNumParam('temp', -50, 60);
+    const temp = tempNum === null ? '--' : String(tempNum);
+    const weather = bersih(searchParams.get('weather'), 40) || 'Belum tersedia';
+    const quake = bersih(searchParams.get('quake'), 60) || 'belum tersedia';
 
-    // Dynamic AQI badge color
-    const aqiNum = aqiNumRaw || 0;
-    let aqiBg = '#10b981'; // Good (Green)
+    // Dynamic US AQI badge color; tanpa data warnanya netral, bukan hijau "Baik".
+    const aqiNum = aqiNumRaw ?? -1;
+    let aqiBg = aqiNumRaw === null ? '#64748b' : '#10b981'; // Good (Green)
     let aqiTextColor = '#ffffff';
 
     if (aqiNum > 300) {
@@ -163,7 +168,7 @@ export default function handler(request) {
                   fontWeight: '500',
                 }}
               >
-                Pantau AQI, cuaca, gempa BMKG, erupsi PVMBG & titik panas karhutla
+                Pantau US AQI, cuaca, gempa BMKG, erupsi PVMBG & titik panas karhutla
               </p>
             </div>
 
@@ -188,7 +193,7 @@ export default function handler(request) {
                   <span style={{ fontSize: '48px', fontWeight: '900', color: aqiBg }}>
                     {aqi}
                   </span>
-                  <span style={{ fontSize: '16px', color: '#64748b', fontWeight: '700' }}>AQI</span>
+                  <span style={{ fontSize: '16px', color: '#64748b', fontWeight: '700' }}>US AQI</span>
                 </div>
                 <span
                   style={{
@@ -263,7 +268,7 @@ export default function handler(request) {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '16px', color: '#ffffff', fontWeight: '800' }}>
-                geosiaga.vercel.app
+                geosiaga-app.arifrenggy.site
               </span>
               <span style={{ fontSize: '13px', color: '#64748b' }}>
                 • 500+ Kota Terhubung

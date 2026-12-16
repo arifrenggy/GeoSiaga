@@ -4,7 +4,7 @@
 question for your location in Indonesia: **"Am I safe here right now, and what
 should I do?"** It combines **BMKG earthquake and tsunami-potential data**,
 **PVMBG/MAGMA volcano activity**, **NASA FIRMS satellite wildfire hotspots**,
-and **Open-Meteo weather and air quality (AQI & PM2.5)**, with **per-region Web
+and **Open-Meteo weather and air quality (US AQI & PM2.5, not Indonesia's ISPU)**, with **per-region Web
 Push alerts** and an emergency alarm you can install on your home screen.
 
 <p align="center">
@@ -28,9 +28,12 @@ Push alerts** and an emergency alarm you can install on your home screen.
   GeoSiaga estimate, not official BMKG data.
 - **Volcanoes (PVMBG/MAGMA)** — activity levels for Indonesian volcanoes and
   their distance from you.
-- **Wildfire hotspots (NASA FIRMS)** — satellite fire detections with confidence
+- **Wildfire hotspots (NASA FIRMS)** — satellite fire detections from the
+  **last 3 days** (not only today) with confidence
   level and honest detection age, plus a per-city fire danger index (FDRS).
-- **Air quality & weather (Open-Meteo)** — AQI, PM2.5, current conditions,
+- **Air quality & weather (Open-Meteo)** — **US AQI** (Copernicus model;
+  **not** Indonesia's ISPU, so values may differ from KLHK/BMKG ISPU),
+  PM2.5, current conditions,
   forecast, rain probability/intensity, and UV index in your location's time
   zone (WIB/WITA/WIT).
 - **Eco-Health score** with an explanation of its components and a 7-day trend
@@ -74,8 +77,8 @@ GeoSiaga would rather admit it doesn't know than show a wrong number:
 | --- | --- | --- |
 | [BMKG](https://data.bmkg.go.id) | Earthquakes, tsunami potential, shakemaps | Not required |
 | [PVMBG / MAGMA](https://magma.esdm.go.id) | Volcano activity levels | Not required |
-| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov) | Wildfire hotspots | Required: `FIRMS_MAP_KEY` (free) |
-| [Open-Meteo](https://open-meteo.com) | Weather, rain, UV, air quality | Not required |
+| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov) | Wildfire hotspots (last 3 days) | Required: `FIRMS_MAP_KEY` (free) |
+| [Open-Meteo](https://open-meteo.com) | Weather, rain, UV, air quality (US AQI) | Not required |
 | [USGS](https://earthquake.usgs.gov) / [EMSC](https://www.seismicportal.eu) | Supplementary earthquake data | Not required |
 | [OpenStreetMap / Overpass](https://www.openstreetmap.org) | Basemap, nearest facilities | Not required |
 
@@ -146,10 +149,10 @@ All endpoints are rate-limited per IP. 🔒 requires the `x-sim-key` header.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/hotspots` | NASA FIRMS wildfire hotspots |
+| GET | `/api/hotspots` | NASA FIRMS wildfire hotspots (last 3 days) |
 | GET | `/api/volcanoes` | PVMBG/MAGMA volcano activity |
 | GET | `/api/facilities?lat=…&lon=…` | Nearest facilities (OpenStreetMap/Overpass, Indonesia only) |
-| GET | `/api/widget?city=…&lat=…&lon=…` | Compact widget/embed data |
+| GET | `/api/widget?lat=…&lon=…&city=…` | Compact widget/embed data; `lat`/`lon` required (400 without them, never silently Jakarta), `city` optional (`city: null` when omitted), `aqiStandard: "US AQI"` |
 | GET | `/api/badge?city=…` | Compact SVG badge |
 | GET | `/api/push/public-key` | VAPID public key |
 | POST | `/api/push/subscribe` / `/api/push/unsubscribe` | Manage a push subscription |
@@ -165,7 +168,7 @@ The watcher checks sources every 5 minutes by default and only sends alerts
 relevant to each subscriber's locations: BMKG earthquakes M ≥ 5.0 within a
 magnitude-scaled impact radius (150–800 km) and fresher than 6 hours;
 tsunami-potential earthquakes to everyone; forecast rain ≥ 10 mm/h; ≥ 3
-high-confidence fire hotspots within 50 km; unhealthy AQI; volcano activity
+high-confidence fire hotspots within 50 km; unhealthy US AQI; volcano activity
 changes; and periodic local reports. Quiet hours and per-type preferences are
 always respected, except that urgent alerts (tsunami, M ≥ 6) break through
 quiet hours — a type you explicitly disabled is never sent. On iPhone/iPad,

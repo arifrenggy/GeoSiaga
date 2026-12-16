@@ -2,6 +2,7 @@ import { apiCache } from '../utils/apiCache.js';
 import { calculateFdrs, getNearbyHotspots } from '../utils/karhutla.js';
 import { combineMeta, makeMeta, withMeta } from '../utils/dataMeta.js';
 import { freshCached, staleFallback, validLatLon } from './shared.js';
+import { firmsSatelliteLabel } from '../utils/firmsSatellite.js';
 
 export const KARHUTLA_SOURCE = 'NASA FIRMS';
 
@@ -12,7 +13,25 @@ export const KARHUTLA_SOURCE = 'NASA FIRMS';
  *   dari server diteruskan apa adanya ke UI.
  */
 export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = false) {
-  const { lat: safeLat, lon: safeLon } = validLatLon(lat, lon);
+  const coords = validLatLon(lat, lon);
+  if (!coords) {
+    // Koordinat tidak valid: jangan hitung jarak dari kota lain.
+    const error = 'Koordinat lokasi tidak valid, titik panas terdekat belum dapat ditentukan.';
+    return withMeta({
+      available: false,
+      error,
+      totalDetected: 0,
+      totalMentah: null,
+      days: 3,
+      lastSync: null,
+      fdrs: calculateFdrs(null),
+      nearest: null,
+      nearbyList: [],
+      allHotspots: [],
+      totalInIndo: 0
+    }, makeMeta({ source: KARHUTLA_SOURCE, error }));
+  }
+  const { lat: safeLat, lon: safeLon } = coords;
   const cacheKey = `karhutla_${safeLat.toFixed(2)}_${safeLon.toFixed(2)}`;
 
   if (!forceRefresh) {
@@ -39,7 +58,7 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
     });
     const data = await res.json().catch(() => null);
     if (res.ok && data?.available && Array.isArray(data.hotspots)) {
-      let hotspots = data.hotspots;
+      let hotspots = data.hotspots.map((h) => ({ ...h, satellite: firmsSatelliteLabel(h?.satellite) }));
       if (data.v === 2) {
         const sats = data.satellites || [];
         hotspots = data.hotspots
@@ -49,7 +68,7 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
             lon: Number(hLon),
             acqDate,
             acqTime,
-            satellite: sats[satIdx] || 'VIIRS SNPP',
+            satellite: firmsSatelliteLabel(sats[satIdx]),
             confidenceRaw: conf === 2 ? 'h' : conf === 1 ? 'n' : 'l',
             confidence: conf === 2 ? 'Tinggi' : conf === 1 ? 'Sedang' : 'Rendah',
             frpMw,
@@ -58,6 +77,7 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
       }
       satellite = {
         available: true,
+        days: Number.isFinite(data.days) ? data.days : 3,
         hotspots,
         // Satu definisi: jumlah titik yang benar-benar dikirim ke klien.
         totalDetected: hotspots.length,
@@ -101,6 +121,8 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
     error: satellite.error,
     totalDetected: satellite.totalDetected,
     totalMentah: satellite.totalMentah ?? null,
+    // Jendela deteksi FIRMS (hari) agar UI selalu bisa menyebutkannya.
+    days: satellite.days ?? 3,
     // Kompatibilitas lama: lastSync kini waktu pengambilan data dari server.
     lastSync: satellite.meta.fetchedAt,
     fdrs,

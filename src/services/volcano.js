@@ -26,8 +26,18 @@ function normalizeName(name) {
     .toLowerCase()
     .replace(/^gunung\s+/, '')
     .replace(/^g\.\s*/, '')
-    .replace(/[^a-z0-9 ]/g, '')
+    // Tanda hubung jadi spasi agar "Lewotobi Laki-laki"/"Arjuno-Welirang"
+    // cocok dengan varian spasi dari MAGMA, bukan menyatu jadi satu kata.
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
+}
+
+// Nama resmi MAGMA + alias varian (mis. Ile/Ili Lewotolok, Lewotobi Laki,
+// Iliwerung/Ile Werung, Peuet/Peut Sague) agar status live tetap cocok.
+function namaDanAlias(volcano) {
+  if (!volcano || typeof volcano !== 'object') return [volcano];
+  return [volcano.name, ...(Array.isArray(volcano.aliases) ? volcano.aliases : [])];
 }
 
 function terapkanStatus(statuses, daftar, meta) {
@@ -98,9 +108,16 @@ export async function refreshVolcanoStatuses(force = false) {
   }
 }
 
-function resolveStatusLevel(volcanoName) {
+function resolveStatusLevel(volcano) {
   if (!liveStatusMap || Object.keys(liveStatusMap).length === 0) return 0;
-  const target = normalizeName(volcanoName);
+  for (const nama of namaDanAlias(volcano)) {
+    const level = cariStatus(normalizeName(nama));
+    if (level !== 0) return level;
+  }
+  return 0;
+}
+
+function cariStatus(target) {
   if (!target) return 0;
   if (liveStatusMap[target] !== undefined) return liveStatusMap[target];
   for (const [magmaName, level] of Object.entries(liveStatusMap)) {
@@ -129,7 +146,7 @@ export function getNearbyVolcanoes(lat, lon, maxRadiusKm = 250) {
 
   const volcanoesWithDistance = SEMUA_GUNUNG_API.map((v) => {
     const distanceKm = calculateDistance(nLat, nLon, v.lat, v.lon);
-    const statusLevel = resolveStatusLevel(v.name);
+    const statusLevel = resolveStatusLevel(v);
     const status = VOLCANO_STATUS_LEVELS[statusLevel] || VOLCANO_STATUS_LEVELS[0];
     return {
       ...v,
@@ -141,7 +158,9 @@ export function getNearbyVolcanoes(lat, lon, maxRadiusKm = 250) {
     };
   }).sort((a, b) => a.distanceKm - b.distanceKm);
 
-  const namaLokal = new Set(SEMUA_GUNUNG_API.map((v) => normalizeName(v.name)));
+  const namaLokal = new Set(
+    SEMUA_GUNUNG_API.flatMap((v) => namaDanAlias(v).map((n) => normalizeName(n)))
+  );
   const tambahan = liveDaftar
     .filter((g) => g?.nama && !namaLokal.has(normalizeName(g.nama)))
     .map((g) => ({

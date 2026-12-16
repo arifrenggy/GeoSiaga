@@ -5,6 +5,7 @@ import { fetchWeatherData } from '../../services/weather';
 import { fetchAirQualityData } from '../../services/airQuality';
 import { triggerHaptic } from '../../utils/haptics';
 import { useModalA11y } from '../../hooks/useModalA11y.js';
+import { locationFromRemotePlace, sortPlacesByDistance, formatDistanceKm, fullLabelFromAddress } from '../../utils/locationLabel.js';
 
 const POPULAR_CITIES = [
   'Jakarta Pusat',
@@ -76,7 +77,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
           signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(6000) : undefined
         });
         const data = res.ok ? await res.json() : [];
-        if (!cancelled) setRemoteResults(Array.isArray(data) ? data : []);
+        if (!cancelled) setRemoteResults(sortPlacesByDistance(Array.isArray(data) ? data : [], currentCity));
       } catch {
         if (!cancelled) setRemoteResults([]);
       } finally {
@@ -88,13 +89,11 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
 
   const handleSelectRemotePlace = (place) => {
     triggerHaptic(12);
-    const province = place?.address?.state || place?.address?.region || '';
-    onSelectCity({
-      name: place?.name || (place?.display_name || 'Lokasi').split(',')[0],
-      province,
-      lat: Number(place?.lat),
-      lon: Number(place?.lon)
-    });
+    // Simpan label wilayah lengkap (kelurahan, kecamatan, kabupaten,
+    // provinsi) agar nama yang sama di daerah lain bisa dibedakan.
+    const lokasi = locationFromRemotePlace(place);
+    if (!lokasi) return;
+    onSelectCity(lokasi);
     onClose();
   };
 
@@ -305,12 +304,10 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
               </span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.4rem' }}>
                 {remoteResults.map((place) => {
-                  const detail = (place.display_name || '')
-                    .split(',')
-                    .map((x) => x.trim())
-                    .filter((x) => x && x !== place.name && x !== 'Indonesia')
-                    .slice(0, 2)
-                    .join(', ');
+                  const detail = fullLabelFromAddress(place.address, place.name) ||
+                    (place.display_name || '').split(',').map((x) => x.trim())
+                      .filter((x) => x && x !== 'Indonesia').join(', ');
+                  const jarak = formatDistanceKm(place.distanceKm);
                   return (
                     <button
                       key={place.place_id || place.osm_id}
@@ -326,8 +323,8 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
                         <span style={{ fontSize: '0.85rem', fontWeight: '700', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {place.name || place.display_name.split(',')[0]}
                         </span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {detail}
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          {detail}{jarak ? ` · ${jarak}` : ''}
                         </span>
                       </span>
                       <MapPin size={14} strokeWidth={2.5} style={{ flexShrink: 0, color: 'var(--color-accent)' }} />

@@ -41,6 +41,15 @@ export function isInIndonesia(lat, lon) {
   );
 }
 
+// Kecamatan/kabupaten hanya ikut bila ada, agar bentuk lama tidak berubah.
+function withWilayah(base, input) {
+  const district = cleanText(input?.district);
+  const regency = cleanText(input?.regency);
+  if (district) base.district = district;
+  if (regency) base.regency = regency;
+  return base;
+}
+
 function cleanText(value, max = 80) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
@@ -57,7 +66,7 @@ export function normalizeGpsLocation(input) {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) return null;
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) return null;
   const accuracy = Number(input.accuracy);
-  return {
+  return withWilayah({
     name: cleanText(input.name) || 'Lokasi GPS saya',
     province: cleanText(input.province),
     detail: cleanText(input.detail, 160),
@@ -69,7 +78,7 @@ export function normalizeGpsLocation(input) {
         ? input.savedAt
         : null,
     isGps: true
-  };
+  }, input);
 }
 
 /** Kota/lokasi biasa (bukan GPS) yang valid, atau null. */
@@ -81,14 +90,14 @@ export function normalizePlainLocation(input) {
   if (!name) return null;
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) return null;
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) return null;
-  return {
+  return withWilayah({
     name,
     province: cleanText(input.province),
     detail: cleanText(input.detail, 160),
     lat,
     lon,
     isGps: input.isGps === true
-  };
+  }, input);
 }
 
 /** Dua titik praktis sama (~100 m)? */

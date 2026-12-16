@@ -10,19 +10,25 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
 
   if (!isOpen) return null;
 
-  const cityName = location?.name || location?.city || 'Jakarta';
+  const cityName = location?.name || location?.city || null;
+  const cityLabel = cityName || 'Lokasi belum dipilih';
   const aqiVal = Number.isFinite(airQualityData?.current?.aqi) ? airQualityData.current.aqi : null;
   const aqiInfo = aqiVal === null ? { label: 'Belum tersedia' } : getAqiInfo(aqiVal);
   const temp = Number.isFinite(weatherData?.current?.temp) ? weatherData.current.temp : null;
   const weatherLabel = Number.isFinite(weatherData?.current?.weatherCode) ? 'Cuaca Open-Meteo' : 'Data belum tersedia';
 
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://geosiaga.vercel.app';
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://geosiaga-app.arifrenggy.site';
   
   // Web Iframe & Markdown Badge
-  const iframeUrl = `${baseUrl}/?embed=true&city=${encodeURIComponent(cityName)}`;
-  const iframeCode = `<iframe src="${iframeUrl}" width="340" height="190" frameborder="0" style="border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.1);" title="GeoSiaga Live Widget - ${cityName}"></iframe>`;
-  const badgeUrl = aqiVal === null ? `${baseUrl}/api/badge?city=${encodeURIComponent(cityName)}` : `${baseUrl}/api/badge?city=${encodeURIComponent(cityName)}&aqi=${aqiVal}${temp === null ? '' : `&temp=${temp}`}`;
-  const markdownBadge = `[![GeoSiaga AQI & Cuaca ${cityName}](${badgeUrl})](${baseUrl})`;
+  const cityParam = cityName ? `&city=${encodeURIComponent(cityName)}` : '';
+  const iframeUrl = `${baseUrl}/?embed=true${cityParam}`;
+  const iframeCode = `<iframe src="${iframeUrl}" width="340" height="190" frameborder="0" style="border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.1);" title="GeoSiaga Live Widget - ${cityLabel}"></iframe>`;
+  const badgeParams = new URLSearchParams();
+  if (cityName) badgeParams.set('city', cityName);
+  if (aqiVal !== null) badgeParams.set('aqi', String(aqiVal));
+  if (temp !== null) badgeParams.set('temp', String(temp));
+  const badgeUrl = `${baseUrl}/api/badge${badgeParams.toString() ? `?${badgeParams}` : ''}`;
+  const markdownBadge = `[![GeoSiaga US AQI & Cuaca ${cityLabel}](${badgeUrl})](${baseUrl})`;
 
   const handleCopy = (text, type) => {
     navigator.clipboard.writeText(text);
@@ -76,7 +82,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
         {/* Live Preview Box */}
         <div style={{ padding: '1rem', backgroundColor: 'var(--bg-muted)', borderRadius: 'var(--radius-md)', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Pratinjau Widget Live ({cityName})
+            Pratinjau Widget Live ({cityLabel})
           </span>
 
           {/* Mini Card Preview */}
@@ -96,7 +102,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Leaf size={16} color="var(--color-primary)" />
                 <strong style={{ fontSize: '0.9rem', color: 'var(--text-main)', fontWeight: '800' }}>
-                  GeoSiaga • {cityName}
+                  GeoSiaga • {cityLabel}
                 </strong>
               </div>
               <span
@@ -104,12 +110,12 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
                   fontSize: '0.725rem',
                   padding: '3px 9px',
                   borderRadius: '6px',
-                  backgroundColor: aqiInfo.bg,
-                  color: aqiInfo.color,
+                  backgroundColor: aqiInfo.bg || '#f1f5f9',
+                  color: aqiInfo.color || '#64748b',
                   fontWeight: '800'
                 }}
               >
-                AQI {aqiVal} ({aqiInfo.label})
+                {aqiVal === null ? 'US AQI belum tersedia' : `US AQI ${aqiVal} (${aqiInfo.label})`}
               </span>
             </div>
 
@@ -125,14 +131,14 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <strong style={{ fontSize: '1.05rem', fontWeight: '900', color: 'var(--text-main)' }}>
-                  {temp}°C
+                  {temp === null ? 'Belum tersedia' : `${temp}°C`}
                 </strong>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                   {weatherLabel}
                 </span>
               </div>
               <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '500' }}>
-                Sumber: BMKG
+                Sumber: Open-Meteo (US AQI)
               </span>
             </div>
           </div>
@@ -159,10 +165,10 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
                 <span>GeoSiaga</span>
               </div>
               <div style={{ backgroundColor: '#1e293b', color: '#f8fafc', padding: '5px 10px' }}>
-                {cityName} ({temp}°C)
+                {cityName} ({temp === null ? 'Belum tersedia' : `${temp}°C`})
               </div>
-              <div style={{ backgroundColor: aqiInfo.color || '#ef4444', color: '#ffffff', padding: '5px 10px' }}>
-                AQI {aqiVal} • {aqiInfo.label}
+              <div style={{ backgroundColor: aqiInfo.color || '#64748b', color: '#ffffff', padding: '5px 10px' }}>
+                {aqiVal === null ? 'US AQI belum tersedia' : `US AQI ${aqiVal} • ${aqiInfo.label}`}
               </div>
             </div>
           </div>

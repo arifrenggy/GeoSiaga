@@ -2,9 +2,11 @@ import { VOLCANO_TAMBAHAN } from './volcanoes-tambahan.js';
 
 /**
  * Database Geospasial Gunung Api Aktif di Indonesia
- * Koordinat, elevasi, dan radius bahaya = data referensi statis (akurat).
+ * Koordinat, elevasi, dan radius bahaya = data referensi statis.
  * STATUS AKTIVITAS TIDAK DI-HARDCODE: statusLevel diisi 0 (belum diketahui)
  * lalu diperbarui REAL-TIME dari MAGMA ESDM via services/volcano.js (/api/volcanoes).
+ * Catatan (note) hanya deskripsi referensi netral: tidak memuat klaim status,
+ * radius, atau evakuasi lama. Status dan rekomendasi terkini selalu dari MAGMA.
  */
 
 export const VOLCANO_STATUS_LEVELS = {
@@ -26,7 +28,7 @@ export const VOLCANO_STATUS_LEVELS = {
     color: '#10b981', // Green
     bg: 'rgba(16, 185, 129, 0.15)',
     description: 'Aktivitas visual dan seismik dasar. Tidak ada indikasi peningkatan ancaman.',
-    recommendation: 'Aktivitas masyarakat dan pendakian aman dalam batas wajar sesuai rekomendasi PVMBG.'
+    recommendation: 'Ikuti rekomendasi resmi PVMBG/MAGMA untuk gunung ini; level Normal bukan jaminan aman untuk semua aktivitas.'
   },
   2: {
     level: 2,
@@ -36,7 +38,7 @@ export const VOLCANO_STATUS_LEVELS = {
     color: '#f59e0b', // Amber/Yellow
     bg: 'rgba(245, 158, 11, 0.15)',
     description: 'Terjadi peningkatan aktivitas seismik, vulkanik, atau hembusan asap kawah.',
-    recommendation: 'Masyarakat/wisatawan dilarang mendekati kawah dalam radius 1.5 - 3 km.'
+    recommendation: 'Jangan mendekati kawah/area terlarang. Radius aman berbeda per gunung: ikuti rekomendasi resmi MAGMA PVMBG untuk gunung ini.'
   },
   3: {
     level: 3,
@@ -46,7 +48,7 @@ export const VOLCANO_STATUS_LEVELS = {
     color: '#f97316', // Orange
     bg: 'rgba(249, 115, 22, 0.15)',
     description: 'Peningkatan intensif aktivitas vulkanik. Erupsi berpotensi mengancam pemukiman terdekat.',
-    recommendation: 'Zona bahaya steril radius 3 - 5 km. Siapkan masker dan tas siaga bencana.'
+    recommendation: 'Jauhi zona bahaya dan siapkan masker serta tas siaga. Radius resmi berbeda per gunung: ikuti rekomendasi MAGMA PVMBG dan arahan BPBD setempat.'
   },
   4: {
     level: 4,
@@ -56,7 +58,7 @@ export const VOLCANO_STATUS_LEVELS = {
     color: '#ef4444', // Red
     bg: 'rgba(239, 68, 68, 0.15)',
     description: 'Erupsi eksplosif atau awan panas guguran sedang/segera berlangsung.',
-    recommendation: 'Evakuasi total seluruh warga dalam radius 6 - 8 km. Hindari aliran sungai lahar.'
+    recommendation: 'Ikuti perintah evakuasi BPBD/PVMBG setempat dan hindari aliran sungai lahar. Radius evakuasi resmi ditetapkan per gunung oleh MAGMA PVMBG.'
   }
 };
 
@@ -73,8 +75,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 5.0,
-    lastEruption: 'Aktif (Guguran Lava & Awan Panas)',
-    note: 'Waspadai potensi awan panas guguran ke sektor Barat Daya - Selatan (Kali Bebeng & Krasak).'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di perbatasan D.I. Yogyakarta dan Jawa Tengah. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'semeru',
@@ -87,8 +89,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 5.0,
-    lastEruption: 'Erupsi Berkala (Letusan Abu & Guguran)',
-    note: 'Dilarang beraktivitas di sektor tenggara sepanjang Besuk Kobokan sejauh 13 km dari puncak.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Jawa Timur. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'bromo',
@@ -101,8 +103,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Caldera / Cinder Cone',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.0,
-    lastEruption: 'Hembusan Kawah Aktif',
-    note: 'Tidak diperbolehkan memasuki kawah dalam radius 1 km dari pusat kawah aktif.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Kaldera dan kerucut sinder di Jawa Timur. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'kelud',
@@ -116,7 +118,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
     lastEruption: '2014',
-    note: 'Aktivitas normal. Wisata kubah lava dapat dikunjungi dengan mematuhi batas aman pengelola.'
+    note: 'Stratovolcano dengan kubah lava di Jawa Timur. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'slamet',
@@ -129,8 +131,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 2.0,
-    lastEruption: 'Hembusan Asap Solfatara',
-    note: 'Hindari aktivitas dalam radius 2 km dari kawah puncak.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Jawa Tengah. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'tangkuban-parahu',
@@ -144,7 +146,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 0.5,
     lastEruption: '2019',
-    note: 'Waspadai gas beracun (CO, H2S) saat cuaca mendung/hujan di dasar Kawah Ratu & Upas.'
+    note: 'Stratovolcano di Jawa Barat dengan Kawah Ratu dan Kawah Upas. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'gede',
@@ -158,7 +160,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 0.5,
     lastEruption: '1957',
-    note: 'Status normal. Jalur pendakian diatur berkala oleh Balai Besar TNGGP.'
+    note: 'Stratovolcano di Jawa Barat. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'salak',
@@ -172,7 +174,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 0.5,
     lastEruption: '1938',
-    note: 'Waspadai hembusan gas kawah di Kawah Ratu saat mendekati fumarol.'
+    note: 'Stratovolcano di Jawa Barat dengan Kawah Ratu. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'ciremai',
@@ -186,7 +188,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 0.5,
     lastEruption: '1951',
-    note: 'Kondisi stabil.'
+    note: 'Stratovolcano di Jawa Barat. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'papandayan',
@@ -200,7 +202,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 0.5,
     lastEruption: '2002',
-    note: 'Aktivitas kawah fumarol & belerang aktif namun dalam batas normal.'
+    note: 'Stratovolcano di Jawa Barat dengan lapangan fumarol dan belerang. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'raung',
@@ -214,7 +216,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 3.0,
     lastEruption: '2022',
-    note: 'Masyarakat dilarang mendekati kawah kaldera dalam radius 3 km.'
+    note: 'Stratovolcano berkaldera di Jawa Timur. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'ijen',
@@ -227,8 +229,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano / Kawah Asam',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
-    lastEruption: '2024 (Peningkatan Gas)',
-    note: 'Pengunjung tidak diperbolehkan mendekati dasar kawah atau danau air asam.'
+    lastEruption: '2024',
+    note: 'Stratovolcano dengan danau kawah asam di Jawa Timur. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
 
   // SUMATERA & SELAT SUNDA
@@ -243,8 +245,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Complex Volcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 4.5,
-    lastEruption: 'Erupsi Eksplosif Abu & Lontaran Batu',
-    note: 'Zona steril 4.5 km dari pusat kawah Verbeek. Waspadai lahar dingin saat hujan di hulu sungai.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Kompleks gunung api di Sumatera Barat dengan Kawah Verbeek. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'sinabung',
@@ -257,8 +259,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 3.0,
-    lastEruption: 'Kubah Lava & Guguran',
-    note: 'Waspadai potensi banjir lahar di sungai yang berhulu di lereng Sinabung.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Sumatera Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'anak-krakatau',
@@ -271,8 +273,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Caldera Island',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 5.0,
-    lastEruption: 'Erupsi Strombolian & Lontaran Pijar',
-    note: 'Masyarakat/nelayan dilarang mendekati pulau Anak Krakatau dalam radius 5 km.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Pulau kaldera di Selat Sunda, Lampung. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'kerinci',
@@ -285,8 +287,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 3.0,
-    lastEruption: 'Hembusan Asap & Abu',
-    note: 'Hindari radius 3 km dari kawah aktif puncak.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Jambi dan Sumatera Barat. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'dempo',
@@ -299,8 +301,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.0,
-    lastEruption: 'Hembusan Freatik',
-    note: 'Radius 1 km dari kawah aktif dilarang untuk beraktivitas.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Sumatera Selatan. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
 
   // BALI & NUSA TENGGARA
@@ -316,7 +318,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
     lastEruption: '2019',
-    note: 'Aktivitas normal. Tetap patuhi arahan pemandu saat pendakian.'
+    note: 'Stratovolcano di Bali. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'batur',
@@ -330,7 +332,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.0,
     lastEruption: '2000',
-    note: 'Aman untuk wisata dan pendakian.'
+    note: 'Gunung api kaldera di Bali. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'rinjani',
@@ -344,11 +346,12 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
     lastEruption: '2016 (Barujari)',
-    note: 'Aktivitas normal di kawah Gunung Barujari.'
+    note: 'Stratovolcano dengan kaldera Segara Anak dan Gunung Barujari di Nusa Tenggara Barat. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'lewotobi',
     name: 'Gunung Lewotobi Laki-laki',
+    aliases: ['Lewotobi Laki'],
     province: 'Nusa Tenggara Timur (Flores Timur)',
     region: 'Bali & Nusa Tenggara',
     lat: -8.538,
@@ -357,12 +360,13 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 7.0,
-    lastEruption: 'Erupsi Eksplosif Kolom Abu 5000m+',
-    note: 'STATUS AWAS (LEVEL IV). Zona steril radius 7 km dari pusat kawah. Evakuasi pengungsi ke lokasi aman.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Flores Timur, Nusa Tenggara Timur, berpasangan dengan Lewotobi Perempuan. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
-    id: 'ile-lewotolok',
-    name: 'Gunung Ile Lewotolok',
+    id: 'ili-lewotolok',
+    name: 'Gunung Ili Lewotolok',
+    aliases: ['Ile Lewotolok'],
     province: 'Nusa Tenggara Timur (Lembata)',
     region: 'Bali & Nusa Tenggara',
     lat: -8.272,
@@ -371,8 +375,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 3.0,
-    lastEruption: 'Erupsi Abu & Lontaran Lava Pijar',
-    note: 'Masyarakat dilarang memasuki radius 3 km dari kawah.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Lembata, Nusa Tenggara Timur. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
 
   // SULAWESI & MALUKU
@@ -387,8 +391,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano Island',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 4.0,
-    lastEruption: 'Erupsi Eksplosif Paroksismal 2024',
-    note: 'Zona steril radius 4 km dari kawah puncak. Hindari area pesisir pulau Ruang.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Pulau stratovolcano di Kepulauan Sitaro, Sulawesi Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'lokon',
@@ -401,8 +405,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
-    lastEruption: 'Hembusan Kawah Tompaluan',
-    note: 'Masyarakat dan wisatawan dilarang mendekati Kawah Tompaluan dalam radius 1.5 km.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Tomohon, Sulawesi Utara, dengan Kawah Tompaluan. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'soputan',
@@ -416,7 +420,7 @@ export const INDONESIA_VOLCANOES = [
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
     lastEruption: '2018',
-    note: 'Radius 1.5 km dari kawah steril.'
+    note: 'Stratovolcano di Sulawesi Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'karangetang',
@@ -429,8 +433,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 3.5,
-    lastEruption: 'Guguran Lava Pijar Berkala',
-    note: 'Waspadai guguran lava ke arah Kali Batuawang & Kahetang.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Kepulauan Siau, Sulawesi Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'ibu',
@@ -443,8 +447,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 4.0,
-    lastEruption: 'Erupsi Harian Kolom Abu 1000 - 3000m',
-    note: 'Dilarang beraktivitas dalam radius 4 km dari kawah aktif dan perluasan sektoral 5 km.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Halmahera Barat, Maluku Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'dukono',
@@ -457,8 +461,8 @@ export const INDONESIA_VOLCANOES = [
     type: 'Complex Volcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 3.0,
-    lastEruption: 'Erupsi Abu Vulkanik Menerus',
-    note: 'Gunakan masker dan kacamata saat terjadi hujan abu di Tobelo dan sekitarnya.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Kompleks gunung api di Halmahera Utara, Maluku Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   },
   {
     id: 'gamalama',
@@ -471,10 +475,11 @@ export const INDONESIA_VOLCANOES = [
     type: 'Stratovolcano',
     statusLevel: 0, // diisi real-time dari MAGMA ESDM (default: belum diketahui)
     dangerRadiusKm: 1.5,
-    lastEruption: 'Hembusan Asap Kawah',
-    note: 'Radius 1.5 km dari kawah puncak dilarang untuk beraktivitas.'
+    lastEruption: 'Lihat MAGMA PVMBG',
+    note: 'Stratovolcano di Kota Ternate, Maluku Utara. Status dan rekomendasi terkini ikuti MAGMA PVMBG.'
   }
 ];
 
-// Gabungan: 29 gunung dengan radius bahaya resmi + koordinat tambahan dari MAGMA
+// Gabungan: 29 gunung dengan radius bahaya referensi + 40 gunung tambahan
+// (daftar MAGMA, tanpa duplikat Ile/Ili Lewotolok dan Lewotobi Laki/Laki-laki).
 export const SEMUA_GUNUNG_API = [...INDONESIA_VOLCANOES, ...VOLCANO_TAMBAHAN];

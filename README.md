@@ -3,8 +3,8 @@
 **GeoSiaga** adalah aplikasi web progresif (PWA) berbahasa Indonesia untuk memantau
 kondisi lingkungan dan bencana di lokasi Anda: **gempa bumi dan potensi tsunami
 dari BMKG**, **aktivitas gunung api dari PVMBG/MAGMA**, **titik panas kebakaran
-hutan dan lahan (karhutla) dari satelit NASA FIRMS**, **kualitas udara (AQI &
-PM2.5) dan cuaca dari Open-Meteo**, lengkap dengan **notifikasi push per daerah**
+hutan dan lahan (karhutla) dari satelit NASA FIRMS**, **kualitas udara (US AQI &
+PM2.5, bukan ISPU) dan cuaca dari Open-Meteo**, lengkap dengan **notifikasi push per daerah**
 dan alarm darurat yang bisa dipasang di layar utama HP.
 
 > **Di lokasiku sekarang aman nggak, dan aku harus ngapain?**
@@ -81,11 +81,13 @@ Lihat [Penafian Keselamatan](#penafian-keselamatan).
   resmi BMKG"**; bila data tidak cukup, nilai tidak ditampilkan.
 - **Gunung api PVMBG/MAGMA** — tingkat aktivitas (Normal–Awas) gunung api
   Indonesia dan jaraknya dari lokasi Anda.
-- **Karhutla NASA FIRMS** — titik panas satelit dengan tingkat kepercayaan dan
+- **Karhutla NASA FIRMS** — titik panas satelit (**deteksi 3 hari terakhir**,
+  bukan hanya hari ini) dengan tingkat kepercayaan dan
   **umur deteksi** yang ditampilkan jujur (mis. "terdeteksi 2 jam lalu"), plus
   indeks bahaya kebakaran (FDRS) per kota.
-- **Kualitas udara** — AQI (dilabeli skala yang dipakai), PM2.5, dan polutan
-  lain dari Open-Meteo Air Quality.
+- **Kualitas udara** — **US AQI** dari Open-Meteo Air Quality (model
+  Copernicus), PM2.5, dan polutan lain. Nilai ini **bukan ISPU** Indonesia,
+  jadi angkanya bisa berbeda dari ISPU KLHK/BMKG.
 - **Cuaca & UV** — kondisi saat ini, prakiraan, peluang dan intensitas hujan,
   serta indeks UV dari Open-Meteo, mengikuti zona waktu lokasi (WIB/WITA/WIT).
 - **Skor Eco-Health** — ringkasan komposit kondisi lingkungan lokasi Anda
@@ -175,9 +177,10 @@ daripada menampilkan angka yang salah.**
 | Penyedia | Data yang dipakai | Kunci API | Catatan |
 | --- | --- | --- | --- |
 | [BMKG](https://data.bmkg.go.id) | Gempa terbaru/dirasakan/signifikan, potensi tsunami, shakemap | Tidak perlu | Umpan terbuka TEWS (`autogempa.json`, `gempaterkini.json`, `gempadirasakan.json`) |
+| [BMKG prakiraan cuaca](https://api.bmkg.go.id/publik/prakiraan-cuaca) | Pembanding resmi suhu/kondisi per kelurahan/desa di kartu cuaca (slot 3-jam, kode wilayah adm4) | Tidak perlu | Di-cache 30 menit di server; bila kelurahan belum terpetakan, ditampilkan tidak tersedia |
 | [PVMBG / MAGMA Indonesia](https://magma.esdm.go.id) | Tingkat aktivitas gunung api | Tidak perlu | Diambil lewat proxy server; kegagalan ditampilkan jujur |
-| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov) | Titik panas karhutla satelit | **Perlu** `FIRMS_MAP_KEY` (gratis) | Tanpa kunci, fitur titik panas tampil "tidak tersedia" |
-| [Open-Meteo](https://open-meteo.com) | Cuaca, prakiraan hujan, UV, kualitas udara (AQI/PM2.5) | Tidak perlu | Mengikuti zona waktu lokasi |
+| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov) | Titik panas karhutla satelit (deteksi 3 hari terakhir) | **Perlu** `FIRMS_MAP_KEY` (gratis) | Tanpa kunci, fitur titik panas tampil "tidak tersedia" |
+| [Open-Meteo](https://open-meteo.com) | Cuaca, prakiraan hujan, UV, kualitas udara (US AQI/PM2.5, bukan ISPU) | Tidak perlu | Mengikuti zona waktu lokasi |
 | [USGS](https://earthquake.usgs.gov) & [EMSC](https://www.seismicportal.eu) | Data gempa pembanding | Tidak perlu | Dilabeli sumbernya, bukan pengganti BMKG |
 | [OpenStreetMap / Overpass](https://www.openstreetmap.org) | Peta dasar & fasilitas terdekat | Tidak perlu | Layanan publik dapat penuh/timeout; ada cermin cadangan dan cache |
 | [Leaflet](https://leafletjs.com) | Pustaka peta interaktif | — | Ubin peta dari OpenStreetMap |
@@ -301,7 +304,7 @@ tertentu. Jangan pernah meng-commit nilai rahasia ke repositori.
 | `PUSH_ALARM_REPEAT` | Alarm darurat | `4` | Berapa kali alarm urgent dibunyikan ulang; `0` mematikan |
 | `PUSH_ALARM_REPEAT_SEC` | Alarm darurat | `40` | Jarak antar bunyi ulang (detik) |
 | `PUSH_RAIN_PROB` | Notif bakal hujan | `60` | Ambang peluang hujan (%) |
-| `PUSH_AIR_BAD` | Notif udara | `60` | AQI mulai dianggap tidak sehat |
+| `PUSH_AIR_BAD` | Notif udara | `60` | US AQI mulai dianggap tidak sehat |
 | `PUSH_PERUBAHAN` | Notif perubahan | `on` | `off` mematikan notifikasi perubahan status |
 | `PUSH_PERUBAHAN_COOLDOWN_MIN` | Notif perubahan | `5` | Cooldown antar notifikasi perubahan (menit) |
 | `PUSH_PERUBAHAN_CAP_HARIAN` | Notif perubahan | `40` | Batas notifikasi perubahan per hari |
@@ -320,10 +323,10 @@ Endpoint bertanda 🔒 membutuhkan header `x-sim-key` yang cocok dengan
 
 | Metode | Endpoint | Keterangan |
 | --- | --- | --- |
-| GET | `/api/hotspots` | Titik panas NASA FIRMS (butuh `FIRMS_MAP_KEY` di server) |
+| GET | `/api/hotspots` | Titik panas NASA FIRMS, deteksi 3 hari terakhir (butuh `FIRMS_MAP_KEY` di server) |
 | GET | `/api/volcanoes` | Tingkat aktivitas gunung api PVMBG/MAGMA |
 | GET | `/api/facilities?lat=…&lon=…` | Fasilitas terdekat dari OpenStreetMap/Overpass untuk koordinat di Indonesia |
-| GET | `/api/widget?city=…&lat=…&lon=…` | Data ringkas untuk widget/embed |
+| GET | `/api/widget?lat=…&lon=…&city=…` | Data ringkas widget/embed; `lat`/`lon` wajib (tanpa itu 400, tidak diganti Jakarta), `city` opsional (tanpa itu `city: null`), field `aqiStandard: "US AQI"` |
 | GET | `/api/badge?city=…` | Badge SVG ringkas |
 | GET | `/api/push/public-key` | Kunci publik VAPID untuk berlangganan push |
 | POST | `/api/push/subscribe` | Daftar/perbarui langganan (kota, lokasi favorit, preferensi) |
@@ -349,7 +352,7 @@ mengirim peringatan yang relevan untuk lokasi tiap pelanggan:
 | Tsunami | BMKG menyatakan potensi tsunami — disiarkan ke semua pelanggan |
 | Hujan lebat | Prakiraan hujan maksimum ≥ 10 mm/jam dalam 6 jam ke depan (Open-Meteo) |
 | Karhutla | ≥ 3 titik api berkeyakinan tinggi dalam radius 50 km (NASA FIRMS) |
-| Kualitas udara | AQI melampaui ambang tidak sehat (default 60) |
+| Kualitas udara | US AQI melampaui ambang tidak sehat (default 60) |
 | Gunung api | Perubahan tingkat aktivitas gunung api terdekat |
 | Laporan berkala | Ringkasan harian/berkala menurut zona waktu kota penerima |
 | Perubahan penting | Perubahan status penting lain di wilayah pelanggan, dengan cooldown dan batas harian |

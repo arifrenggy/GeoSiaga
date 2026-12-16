@@ -22,15 +22,18 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
 
   
 
-  const aqi = aqiData?.current?.aqi || 0;
-  const pm25 = aqiData?.current?.pm25 || 0;
-  const temp = weatherData?.current?.temp || 28;
-  const humidity = weatherData?.current?.humidity || 70;
-  const uvIndex = weatherData?.current?.uvIndex || 0;
+  const numOrNull = (value) => (Number.isFinite(value) ? value : null);
+  const aqi = numOrNull(aqiData?.current?.aqi);
+  const pm25 = numOrNull(aqiData?.current?.pm25);
+  const temp = numOrNull(weatherData?.current?.temp);
+  const humidity = numOrNull(weatherData?.current?.humidity);
+  const uvIndex = numOrNull(weatherData?.current?.uvIndex);
 
-  const health = calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25);
-  const meta = combineMeta([aqiData?.meta, weatherData?.meta].filter(Boolean), 'Open-Meteo (cuaca + kualitas udara)');
-  const dataTersedia = Boolean(aqiData?.current && weatherData?.current);
+  // Skor hanya dihitung dari nilai nyata; nilai kosong tidak diganti
+  // angka bawaan (AQI 0 / 28°C / 70% / UV 0).
+  const dataTersedia = [aqi, pm25, temp, humidity, uvIndex].every((v) => v !== null);
+  const health = calculateEcoHealthScore(aqi ?? 0, temp ?? 0, humidity ?? 0, uvIndex ?? 0, pm25 ?? 0);
+  const meta = combineMeta([aqiData?.meta, weatherData?.meta].filter(Boolean), 'Open-Meteo (cuaca + US AQI)');
   // Snapshot harian hanya dari data segar: data lama/gagal tidak boleh
   // menjadi "riwayat" seolah teramati hari ini.
   const dataSegar = dataTersedia && !meta.stale && !meta.error && Boolean(meta.fetchedAt);
@@ -234,6 +237,8 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
             {health.components.map((c) => (
               <li key={c.key}>{c.label}: {c.score}/100 (bobot {Math.round(c.weight * 100)}%, {c.detail})</li>
             ))}
+            <li>Komponen kualitas udara memakai US AQI dari Open-Meteo (model Copernicus), bukan ISPU Indonesia.</li>
+            <li>Skor Eco-Health adalah skor perkiraan GeoSiaga, bukan indeks kesehatan resmi.</li>
             <li>PM2.5 dipakai untuk estimasi ekuivalensi rokok pasif harian, bukan bobot skor.</li>
           </ul>
         </details>

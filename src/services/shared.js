@@ -33,11 +33,23 @@ export function staleFallback(cacheKey, source, error) {
   return withMeta(entry.data, meta);
 }
 
-export function validLatLon(lat, lon, fallbackLat = -6.2088, fallbackLon = 106.8456) {
-  const nLat = Number(lat);
-  const nLon = Number(lon);
-  return {
-    lat: Number.isFinite(nLat) && nLat >= -90 && nLat <= 90 ? nLat : fallbackLat,
-    lon: Number.isFinite(nLon) && nLon >= -180 && nLon <= 180 ? nLon : fallbackLon
+/**
+ * Koordinat valid sebagai { lat, lon }, atau null bila tidak valid.
+ * Sengaja TIDAK ada fallback ke kota lain (dulu Jakarta): data kota lain
+ * yang tampil seolah data lokasi pengguna lebih menyesatkan daripada
+ * status "lokasi belum valid". Pemanggil wajib menangani null.
+ * null/undefined/string kosong/boolean ditolak (Number(null) === 0 dan
+ * Number('') === 0 bukan koordinat yang diberikan pengguna).
+ */
+export function validLatLon(lat, lon) {
+  const parse = (value) => {
+    if (value === null || value === undefined || typeof value === 'boolean') return NaN;
+    if (typeof value === 'string' && value.trim() === '') return NaN;
+    return Number(value);
   };
+  const nLat = parse(lat);
+  const nLon = parse(lon);
+  if (!Number.isFinite(nLat) || nLat < -90 || nLat > 90) return null;
+  if (!Number.isFinite(nLon) || nLon < -180 || nLon > 180) return null;
+  return { lat: nLat, lon: nLon };
 }

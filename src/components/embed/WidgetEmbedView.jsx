@@ -5,7 +5,8 @@ import { getWeatherVisual } from '../../utils/weatherIcons';
 import { describeMeta } from '../../utils/dataMeta';
 
 export function WidgetEmbedView({ location, weatherData, airQualityData, loading, onRefresh }) {
-  const cityName = location?.name || 'DKI Jakarta';
+  const cityName = location?.name || null;
+  const cityLabel = cityName || 'Lokasi belum dipilih';
   const aqiVal = Number.isFinite(airQualityData?.current?.aqi) ? airQualityData.current.aqi : null;
   const aqiInfo = aqiVal === null ? null : getAqiInfo(aqiVal);
   const temp = Number.isFinite(weatherData?.current?.temp) ? weatherData.current.temp : null;
@@ -16,9 +17,10 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
   const windSpeed = Number.isFinite(weatherData?.current?.windSpeed) ? Math.round(weatherData.current.windSpeed) : null;
   const sumber = describeMeta(weatherData?.meta || airQualityData?.meta);
 
-  const appUrl = typeof window !== 'undefined' 
-    ? `${window.location.origin}/?city=${encodeURIComponent(cityName)}` 
-    : `https://geosiaga.vercel.app/?city=${encodeURIComponent(cityName)}`;
+  const cityQuery = cityName ? `?city=${encodeURIComponent(cityName)}` : '';
+  const appUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/${cityQuery}`
+    : `https://geosiaga-app.arifrenggy.site/${cityQuery}`;
 
   return (
     <div
@@ -65,7 +67,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
             GeoSiaga
           </span>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', fontWeight: '600' }}>
-            • {cityName}
+            • {cityLabel}
           </span>
         </a>
 
@@ -84,7 +86,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
             gap: '4px'
           }}
         >
-          {aqiVal === null ? 'AQI belum tersedia' : `AQI ${aqiVal} (${aqiInfo.label})`}
+          {aqiVal === null ? 'US AQI belum tersedia' : `US AQI ${aqiVal} (${aqiInfo.label})`}
         </span>
       </div>
 
@@ -103,7 +105,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
         {/* Left: Temp & Weather Condition */}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
           <span style={{ fontSize: '1.45rem', fontWeight: '900', lineHeight: 1 }}>
-            {temp === null ? '--°C' : `${temp}°C`}
+            {temp === null ? 'Belum tersedia' : `${temp}°C`}
           </span>
           <span
             style={{
@@ -124,11 +126,11 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
         <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <Droplets size={12} color="#0284c7" />
-            <span style={{ fontWeight: '700' }}>{humidity === null ? '--%' : `${humidity}%`}</span>
+            <span style={{ fontWeight: '700' }}>{humidity === null ? 'kelembapan belum tersedia' : `${humidity}%`}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <Wind size={12} color="#10b981" />
-            <span style={{ fontWeight: '700' }}>{windSpeed === null ? '-- km/h' : `${windSpeed} km/h`}</span>
+            <span style={{ fontWeight: '700' }}>{windSpeed === null ? 'angin belum tersedia' : `${windSpeed} km/h`}</span>
           </div>
         </div>
       </div>

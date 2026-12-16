@@ -6,7 +6,7 @@
  *     types: { gempa, tsunami, hujan, karhutla, udara, gunung, laporan, perubahan: boolean },
  *     quietHours: { enabled: boolean, start: 'HH:MM', end: 'HH:MM' }
  *   }
- *   locations: [{ name, province, lat, lon }] (maks 5)
+ *   locations: [{ name, province, detail, district, regency, lat, lon }] (maks 5)
  *
  * Default: semua jenis aktif, jam tenang nonaktif 22:00–06:00.
  */
@@ -93,7 +93,14 @@ export function normalizeFavoriteLocation(input) {
   if (!name) return null;
   if (!Number.isFinite(lat) || lat < -12 || lat > 7) return null;
   if (!Number.isFinite(lon) || lon < 93 || lon > 142) return null;
-  return { name, province, lat, lon };
+  const detail = typeof input.detail === 'string' ? input.detail.trim().slice(0, 160) : '';
+  const district = typeof input.district === 'string' ? input.district.trim().slice(0, 80) : '';
+  const regency = typeof input.regency === 'string' ? input.regency.trim().slice(0, 80) : '';
+  const out = { name, province, lat, lon };
+  if (detail) out.detail = detail;
+  if (district) out.district = district;
+  if (regency) out.regency = regency;
+  return out;
 }
 
 /** Kunci identitas favorit: nama (tanpa peduli huruf besar/kecil) + koordinat ~100 m. */

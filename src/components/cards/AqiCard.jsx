@@ -10,11 +10,16 @@ export function AqiCard({ data, loading }) {
   
 
   const current = data?.current || {};
-  const aqi = Number(current.aqi) || 0;
-  const aqiInfo = getAqiInfo(aqi);
+  // Nilai ini US AQI dari Open-Meteo (model Copernicus), bukan ISPU.
+  // Data kosong tampil "belum tersedia", bukan AQI 0 "Baik".
+  const aqi = Number.isFinite(current.aqi) ? current.aqi : null;
+  const aqiInfo = aqi === null
+    ? { label: loading ? 'Memuat…' : 'Belum tersedia', color: '#64748b', advice: 'Data US AQI belum tersedia, jadi kualitas udara belum dapat dinilai.' }
+    : getAqiInfo(aqi);
+  const pollutant = (value) => (Number.isFinite(value) ? value : '--');
 
-  // Position percentage on standard 0-500 AQI scale
-  const needlePercent = Math.min(100, Math.max(0, (aqi / 500) * 100));
+  // Position percentage on standard 0-500 US AQI scale
+  const needlePercent = aqi === null ? 0 : Math.min(100, Math.max(0, (aqi / 500) * 100));
 
   return (
     <div className="flat-card" style={{ padding: '1.5rem' }}>
@@ -25,7 +30,10 @@ export function AqiCard({ data, loading }) {
           <div style={{ width: '32px', height: '32px', borderRadius: 'var(--radius-full)', backgroundColor: aqiInfo.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
             <Wind size={18} strokeWidth={2.5} />
           </div>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>{t.aqiTitle}</h3>
+          <div>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>{t.aqiTitle}</h3>
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '600' }}>{t.aqiSubtitle}</span>
+          </div>
         </div>
         <span style={{
           fontSize: '0.75rem',
@@ -48,14 +56,14 @@ export function AqiCard({ data, loading }) {
           color: aqiInfo.color,
           letterSpacing: '-0.04em'
         }}>
-          {current.aqi || '--'}
+          {aqi === null ? '--' : aqi}
         </div>
         <div>
           <strong style={{ fontSize: '1.15rem', color: 'var(--text-main)', display: 'block', fontWeight: '800', lineHeight: 1.2 }}>
             {aqiInfo.label}
           </strong>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-            Indeks partikulat polusi aktif
+            US AQI (Open-Meteo, model Copernicus) — bukan ISPU
           </span>
         </div>
       </div>
@@ -71,7 +79,7 @@ export function AqiCard({ data, loading }) {
             position: 'relative',
             border: '1px solid rgba(0, 0, 0, 0.1)'
           }}
-          title={`Posisi AQI: ${aqi} dari skala 500`}
+          title={aqi === null ? 'US AQI belum tersedia' : `Posisi US AQI: ${aqi} dari skala 500`}
         >
           {/* Vertical Needle / Pointer Indicator */}
           <div
@@ -117,23 +125,23 @@ export function AqiCard({ data, loading }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
         <div style={{ padding: '0.5rem 0.35rem', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-muted)', textAlign: 'center', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', fontWeight: '700' }}>PM2.5</span>
-          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{current.pm25 || 0}</div>
+          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{pollutant(current.pm25)}</div>
         </div>
         <div style={{ padding: '0.5rem 0.35rem', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-muted)', textAlign: 'center', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', fontWeight: '700' }}>PM10</span>
-          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{current.pm10 || 0}</div>
+          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{pollutant(current.pm10)}</div>
         </div>
         <div style={{ padding: '0.5rem 0.35rem', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-muted)', textAlign: 'center', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', fontWeight: '700' }}>NO₂</span>
-          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{current.no2 || 0}</div>
+          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{pollutant(current.no2)}</div>
         </div>
         <div style={{ padding: '0.5rem 0.35rem', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-muted)', textAlign: 'center', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', fontWeight: '700' }}>SO₂</span>
-          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{current.so2 || 0}</div>
+          <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{pollutant(current.so2)}</div>
         </div>
       </div>
 
-      <DataSourceBadge data={data} source="Open-Meteo (kualitas udara)" />
+      <DataSourceBadge data={data} source="Open-Meteo (US AQI, model Copernicus)" />
     </div>
   );
 }

@@ -65,14 +65,38 @@ export default async function handler(request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const city = escapeText(searchParams.get('city')) || 'Jakarta';
+  // Tanpa parameter city, kota TIDAK ditebak (dulu selalu "Jakarta" walau
+  // koordinatnya kota lain): city null, koordinat eksplisit di payload.
+  const city = escapeText(searchParams.get('city')) || null;
   const latParam = searchParams.get('lat');
   const lonParam = searchParams.get('lon');
-  const lat = latParam === null ? -6.2088 : Number(latParam);
-  const lon = lonParam === null ? 106.8456 : Number(lonParam);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -12 || lat > 7 || lon < 93 || lon > 142) {
-    return json({ available: false, error: 'Koordinat di luar wilayah Indonesia' }, 400);
+  // Tanpa lat/lon tidak ada lokasi yang bisa dilaporkan; jangan diam-diam
+  // memakai Jakarta. Pemanggil lama wajib menambahkan ?lat=..&lon=..
+  if (latParam === null || lonParam === null || latParam.trim() === '' || lonParam.trim() === '') {
+    return json({
+      app: 'GeoSiaga',
+      available: false,
+      city,
+      lat: null,
+      lon: null,
+      aqiStandard: 'US AQI',
+      error: 'Parameter lat dan lon wajib diisi, contoh: /api/widget?lat=-9.6545&lon=120.2631&city=Waingapu'
+    }, 400);
   }
+  const lat = Number(latParam);
+  const lon = Number(lonParam);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -12 || lat > 7 || lon < 93 || lon > 142) {
+    return json({
+      app: 'GeoSiaga',
+      available: false,
+      city,
+      lat: Number.isFinite(lat) ? lat : null,
+      lon: Number.isFinite(lon) ? lon : null,
+      aqiStandard: 'US AQI',
+      error: 'Koordinat di luar wilayah Indonesia'
+    }, 400);
+  }
+  const locationLabel = city || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
 
   const timeout = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined);
   const [weatherResult, aqiResult] = await Promise.allSettled([
@@ -103,9 +127,14 @@ export default async function handler(request) {
     partial,
     stale: false,
     city,
+    locationLabel,
+    lat,
+    lon,
     temp,
     tempLabel: temp === null ? null : `${temp}°C`,
     aqi,
+    // Nilai ini US AQI dari Open-Meteo (model Copernicus), bukan ISPU.
+    aqiStandard: 'US AQI',
     aqiStatus: aqiStatusOf(aqi),
     aqiColor: aqiColorOf(aqi),
     pm25: pm25Raw === null ? null : Math.round(pm25Raw * 10) / 10,

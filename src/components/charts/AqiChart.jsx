@@ -88,7 +88,7 @@ export function AqiChart({ hourlyData, timezone }) {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', margin: '0.35rem 0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Indeks AQI:</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>US AQI:</span>
               <strong style={{ fontSize: '0.95rem', color: data.color, fontWeight: '900' }}>{data.aqi}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -129,7 +129,7 @@ export function AqiChart({ hourlyData, timezone }) {
               {t.aqiTrend || 'Tren Kualitas Udara'} (24 Jam)
             </h3>
             <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-              Riwayat Polutan & Indeks Standar Kualitas Udara (US-EPA & ISPU)
+              Riwayat Polutan & US AQI (Open-Meteo, model Copernicus) — bukan ISPU
             </span>
           </div>
         </div>
@@ -149,7 +149,7 @@ export function AqiChart({ hourlyData, timezone }) {
               cursor: 'pointer'
             }}
           >
-            {t.metricAqi || 'Indeks AQI'}
+            {t.metricAqi || 'US AQI'}
           </button>
           <button
             onClick={() => setMetric('pm25')}
@@ -176,7 +176,7 @@ export function AqiChart({ hourlyData, timezone }) {
         gap: '0.5rem',
         marginBottom: '1rem'
       }}>
-        {/* Average AQI */}
+        {/* Average US AQI */}
         <div style={{ padding: '0.55rem 0.75rem', backgroundColor: 'var(--bg-muted)', borderRadius: 'var(--radius-sm)', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.675rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block' }}>{t.avg24h || 'Rata-rata 24 Jam'}</span>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
@@ -270,7 +270,7 @@ export function AqiChart({ hourlyData, timezone }) {
               strokeWidth={3}
               fillOpacity={1}
               fill={`url(#${gradientId})`}
-              name={isAqi ? 'Indeks AQI' : 'PM2.5 (µg/m³)'}
+              name={isAqi ? 'US AQI' : 'PM2.5 (µg/m³)'}
             />
           </AreaChart>
         </ResponsiveContainer>
