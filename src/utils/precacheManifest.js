@@ -14,7 +14,9 @@
 export const PRECACHE_PUBLIC_ASSETS = [
   '/',
   '/index.html',
-  '/leaf.svg',
+  '/logo.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/widget.json'

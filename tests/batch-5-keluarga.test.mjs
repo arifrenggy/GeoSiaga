@@ -310,7 +310,7 @@ const OVERPASS_SAMPLE = {
 
 test('fasilitas: query Overpass gabungan, radius tetap, koordinat dibulatkan', () => {
   const query = buildOverpassQuery(-6.18054, 106.82844);
-  assert.match(query, /\[out:json\]\[timeout:20\]/);
+  assert.match(query, /\[out:json\]\[timeout:6\]/, 'timeout query di bawah batas fetch server');
   assert.match(query, /nwr\["amenity"="hospital"\]\(around:10000,-6\.181,106\.828\)/);
   assert.match(query, /"healthcare"="hospital"/);
   assert.match(query, /"amenity"="fire_station"/);
@@ -628,6 +628,6 @@ test('proxy fasilitas: server utama 502 -> cermin publik dicoba berurutan', asyn
   assert.equal((await res.json()).available, true);
   assert.deepEqual(urls, [
     'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter'
+    'https://overpass.openstreetmap.fr/api/interpreter'
   ]);
 });

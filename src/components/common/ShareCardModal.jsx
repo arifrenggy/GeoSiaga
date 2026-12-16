@@ -175,14 +175,51 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
         return currentY + lineHeight;
       };
 
-      // Infographic Header
+      // Infographic Header + logo GeoSiaga (pin lokasi + gelombang seismik)
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(80, 55, 120, 120, 26);
+      else ctx.rect(80, 55, 120, 120);
+      ctx.fillStyle = '#0F172A';
+      ctx.fill();
+      ctx.save();
+      ctx.translate(80, 55);
+      ctx.scale(120 / 512, 120 / 512);
+      ctx.beginPath();
+      ctx.moveTo(256, 452);
+      ctx.bezierCurveTo(256, 452, 108, 293.4, 108, 190);
+      ctx.arc(256, 190, 148, Math.PI, 0);
+      ctx.bezierCurveTo(404, 293.4, 256, 452, 256, 452);
+      ctx.fillStyle = '#10B981';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(256, 190, 88, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(184, 190);
+      ctx.lineTo(224, 190);
+      ctx.lineTo(244, 140);
+      ctx.lineTo(272, 244);
+      ctx.lineTo(290, 190);
+      ctx.lineTo(328, 190);
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 24;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(244, 140, 17, 0, Math.PI * 2);
+      ctx.fillStyle = '#F59E0B';
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = '#0F172A';
       ctx.font = '800 68px "Outfit", sans-serif';
-      ctx.fillText('GeoSiaga', 80, 135);
+      ctx.fillText('GeoSiaga', 230, 135);
 
       ctx.fillStyle = '#64748B';
       ctx.font = '700 30px "Outfit", sans-serif';
-      ctx.fillText('Laporan Lingkungan & Cuaca', 80, 185);
+      ctx.fillText('Laporan Lingkungan & Cuaca', 230, 185);
 
       // Location Hero Card
       drawCard(80, 225, 920, 220, '#FFFFFF', '#E2E8F0');
@@ -571,13 +608,16 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
             <div style={{ padding: '1.15rem' }}>
               
               {/* Infographic Header */}
-              <div style={{ marginBottom: '0.85rem' }}>
+              <div style={{ marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <img src="/logo.svg" alt="Logo GeoSiaga" width="40" height="40" style={{ borderRadius: '10px', display: 'block' }} />
+                <div>
                 <h4 style={{ fontSize: '1.25rem', fontWeight: '900', color: '#0F172A', margin: 0, lineHeight: 1.15, fontFamily: 'Outfit, sans-serif' }}>
                   GeoSiaga
                 </h4>
                 <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '2px 0 0 0', fontWeight: '700', fontFamily: 'Outfit, sans-serif' }}>
                   Laporan Lingkungan & Cuaca
                 </p>
+                </div>
               </div>
 
               {/* 1. Location Hero Card */}

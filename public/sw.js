@@ -16,7 +16,9 @@ const PRECACHE_URLS = /*__GEOSIAGA_PRECACHE_URLS__*/[];
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/leaf.svg',
+  '/logo.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/widget.json'
@@ -237,8 +239,12 @@ self.addEventListener('push', (event) => {
   const title = data.title || '🚨 GeoSiaga';
   const options = {
     body: data.body || '',
-    icon: '/leaf.svg',
-    badge: '/leaf.svg',
+    icon: '/logo.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+    badge: '/logo.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
     tag: data.tag,
     silent: false, // biarkan sistem memutar suara notifikasi (alarm perangkat)
     requireInteraction: isUrgent ? true : data.requireInteraction === true,

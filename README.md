@@ -1,5 +1,7 @@
 # GeoSiaga — Pemantauan Gempa BMKG, Tsunami, Gunung Api, Karhutla, Kualitas Udara & Cuaca Indonesia
 
+<p align="center"><img src="public/logo.svg" alt="Logo GeoSiaga" width="96" height="96" /></p>
+
 **GeoSiaga** adalah aplikasi web progresif (PWA) berbahasa Indonesia untuk memantau
 kondisi lingkungan dan bencana di lokasi Anda: **gempa bumi dan potensi tsunami
 dari BMKG**, **aktivitas gunung api dari PVMBG/MAGMA**, **titik panas kebakaran

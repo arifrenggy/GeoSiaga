@@ -58,7 +58,8 @@ export default function handler(request) {
   
   <g clip-path="url(#pillClip)">
     <rect x="0" y="0" width="85" height="32" fill="url(#brandGrad)" />
-    <text x="10" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="800" fill="#ffffff">🌿 GeoSiaga</text>
+    <g transform="translate(7 4) scale(0.047)"><path fill="#ffffff" d="M256 452c0 0-148-158.6-148-262a148 148 0 1 1 296 0c0 103.4-148 262-148 262Z"/><circle cx="256" cy="190" r="88" fill="#047857"/><polyline points="184,190 224,190 244,140 272,244 290,190 328,190" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text x="34" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="800" fill="#ffffff">GeoSiaga</text>
     
     <rect x="85" y="0" width="145" height="32" fill="#1e293b" />
     <text x="95" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#f8fafc">${city} (${tempLabel})</text>

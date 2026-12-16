@@ -41,21 +41,13 @@ export function Header({
 
         {/* Brand & Subtitle */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              backgroundColor: 'var(--color-secondary)',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-inverse)',
-              flexShrink: 0
-            }}
-          >
-            <Compass size={24} strokeWidth={2.5} />
-          </div>
+          <img
+            src="/logo.svg"
+            alt="Logo GeoSiaga"
+            width="44"
+            height="44"
+            style={{ borderRadius: 'var(--radius-md)', flexShrink: 0, display: 'block' }}
+          />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <h1 style={{ fontSize: '1.4rem', fontWeight: '900', letterSpacing: '-0.03em', margin: 0, color: 'var(--text-main)' }}>

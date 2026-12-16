@@ -82,13 +82,14 @@ export function isFacilitiesCenterInIndonesia(lat, lon) {
  * Tag BPBD/titik evakuasi hanya dicari lewat tag emergency yang memang
  * ada di OSM (assembly_point/disaster_response) — bukan tebakan nama.
  */
-export function buildOverpassQuery(lat, lon, radiusM = FACILITIES_RADIUS_M) {
+export function buildOverpassQuery(lat, lon, radiusM = FACILITIES_RADIUS_M, timeoutSec = 6) {
   const center = normalizeFacilitiesCenter(lat, lon);
   const radius = Number(radiusM);
+  const timeout = Math.min(25, Math.max(3, Math.round(Number(timeoutSec) || 6)));
   if (!center || !Number.isFinite(radius) || radius <= 0 || radius > 25000) return null;
   const around = `around:${Math.round(radius)},${center.lat.toFixed(3)},${center.lon.toFixed(3)}`;
   return [
-    '[out:json][timeout:20];',
+    `[out:json][timeout:${timeout}];`,
     '(',
     `  nwr["amenity"="hospital"](${around});`,
     `  nwr["healthcare"="hospital"](${around});`,
@@ -289,7 +290,12 @@ export function normalizeFacilitiesCacheEntry(input) {
     radiusM: Number(input.radiusM) > 0 ? Number(input.radiusM) : FACILITIES_RADIUS_M,
     fetchedAt,
     stale: input.stale === true,
-    facilities
+    facilities,
+    source: typeof input.source === 'string' && input.source ? input.source : FACILITIES_SOURCE,
+    sourceUrl:
+      typeof input.sourceUrl === 'string' && input.sourceUrl ? input.sourceUrl : FACILITIES_SOURCE_URL,
+    note: typeof input.note === 'string' && input.note ? input.note : FACILITIES_COMPLETENESS_NOTE,
+    localFallback: input.localFallback === true
   };
 }
 
@@ -433,7 +439,11 @@ export async function fetchNearbyFacilities(lat, lon, { fetchImpl, signal } = {}
     radiusM: body.radiusM,
     fetchedAt: body.fetchedAt,
     stale: body.stale === true,
-    facilities: body.facilities
+    facilities: body.facilities,
+    source: body.source,
+    sourceUrl: body.sourceUrl,
+    note: body.note,
+    localFallback: body.localFallback === true
   });
   if (!entry) {
     throw new FacilitiesFetchError(

@@ -73,22 +73,13 @@ export default function handler(request) {
           >
             {/* Logo + Title */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div
-                style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '12px',
-                  backgroundColor: '#10b981',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff',
-                  fontSize: '24px',
-                  fontWeight: 'bold',
-                }}
-              >
-                🌿
-              </div>
+              <svg width="44" height="44" viewBox="0 0 512 512">
+                <rect width="512" height="512" rx="112" fill="#0f172a" />
+                <path fill="#10b981" d="M256 452c0 0-148-158.6-148-262a148 148 0 1 1 296 0c0 103.4-148 262-148 262Z" />
+                <circle cx="256" cy="190" r="88" fill="#ffffff" />
+                <polyline points="184,190 224,190 244,140 272,244 290,190 328,190" fill="none" stroke="#0f172a" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="244" cy="140" r="17" fill="#f59e0b" />
+              </svg>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: '28px', fontWeight: '900', letterSpacing: '-0.5px' }}>
                   GeoSiaga

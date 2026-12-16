@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Logo GeoSiaga">
+<title>GeoSiaga</title>
+<rect width="512" height="512" rx="112" fill="#0f172a"/>
+<g transform="translate(20.47999999999999 20.47999999999999) scale(0.92)">
+  <path fill="#10b981" d="M256 452c0 0-148-158.6-148-262a148 148 0 1 1 296 0c0 103.4-148 262-148 262Z"/>
+  <circle cx="256" cy="190" r="88" fill="#ffffff"/>
+  <polyline points="184,190 224,190 244,140 272,244 290,190 328,190" fill="none" stroke="#0f172a" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="244" cy="140" r="17" fill="#f59e0b"/>
+</g>
+</svg>

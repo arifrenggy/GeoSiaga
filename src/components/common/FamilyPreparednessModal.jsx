@@ -697,7 +697,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
               {facilityState.entry ? (
                 <>
                   <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-                    Sumber: OpenStreetMap (via Overpass API) • Diambil{' '}
+                    Sumber: {facilityState.entry.source || 'OpenStreetMap (via Overpass API)'} • Data{' '}
                     {formatDateTime(facilityState.entry.fetchedAt)}
                     {facilityState.entry.fromCache ? ' • dari cache perangkat ini' : ''}
                     {facilityState.entry.stale || facilityState.entry.fresh === false

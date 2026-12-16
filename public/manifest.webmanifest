@@ -3,17 +3,39 @@
   "short_name": "GeoSiaga",
   "description": "Pantau gempa dan potensi tsunami BMKG, gunung api PVMBG/MAGMA, titik panas karhutla NASA FIRMS, kualitas udara AQI PM2.5, dan cuaca Indonesia dengan notifikasi push per daerah.",
   "lang": "id",
-  "categories": ["utilities", "weather", "news"],
+  "categories": [
+    "utilities",
+    "weather",
+    "news"
+  ],
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0f1d",
   "theme_color": "#10b981",
   "icons": [
     {
-      "src": "/leaf.svg",
-      "sizes": "192x192 512x512",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "widgets": [

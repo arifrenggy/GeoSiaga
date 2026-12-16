@@ -1,5 +1,7 @@
 # GeoSiaga — Indonesia Earthquake (BMKG), Tsunami, Volcano, Wildfire, Air Quality & Weather Monitoring PWA
 
+<p align="center"><img src="public/logo.svg" alt="Logo GeoSiaga" width="96" height="96" /></p>
+
 **GeoSiaga** is an Indonesian-language progressive web app (PWA) that answers one
 question for your location in Indonesia: **"Am I safe here right now, and what
 should I do?"** It combines **BMKG earthquake and tsunami-potential data**,

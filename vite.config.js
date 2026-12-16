@@ -33,7 +33,7 @@ function geosiagaPrecachePlugin() {
       if (!outDir || bundleFileNames.length === 0) return;
 
       const urls = buildPrecacheUrls(bundleFileNames);
-      // Isi berkas shell ikut di-hash agar perubahan leaf.svg/manifest/
+      // Isi berkas shell ikut di-hash agar perubahan logo.svg/manifest/
       // index.html saja tetap mengganti versi cache.
       const shellContents = PRECACHE_PUBLIC_ASSETS.filter((url) => url !== '/').map((url) => {
         try {

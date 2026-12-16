@@ -442,7 +442,7 @@ export function App() {
         body: result.ok
           ? `Peringatan dini untuk wilayah ${notificationCity.name} aktif, mengikuti pengaturan notifikasi Anda.`
           : 'Notifikasi aktif di aplikasi, tetapi pendaftaran peringatan berbasis daerah belum berhasil. Periksa koneksi lalu coba lagi.',
-        icon: '/leaf.svg'
+        icon: '/icons/icon-192.png'
       });
     } else if (perm === 'denied') {
       alert('Notifikasi diblokir untuk situs ini. Izinkan notifikasi lewat pengaturan browser, lalu coba lagi.');
@@ -474,7 +474,7 @@ export function App() {
           playDisasterAlarm();
           new Notification(`🚨 Gempa M${quake.magnitude.toFixed(1)} — ${quake.wilayah}`, {
             body: `Kedalaman ${quake.depth} • ${quake.potensi}. Buka GeoSiaga untuk detail & panduan darurat.`,
-            icon: '/leaf.svg',
+            icon: '/icons/icon-192.png',
             tag: 'gempa-terbaru'
           });
         }
@@ -552,7 +552,7 @@ export function App() {
         ) {
           new Notification('Peringatan Polusi Udara', {
             body: `AQI di ${location.name} mencapai ${aqi.current.aqi} (Tidak Sehat).`,
-            icon: '/leaf.svg'
+            icon: '/icons/icon-192.png'
           });
         }
       }

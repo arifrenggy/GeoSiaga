@@ -97,7 +97,7 @@ test('precache: shell + aset build, tanpa API/sourcemap/sw.js', () => {
   for (const expected of [
     '/',
     '/index.html',
-    '/leaf.svg',
+    '/logo.svg',
     '/manifest.webmanifest',
     '/assets/index-AbC123.js',
     '/assets/EmergencyGuideModal-XyZ789.js'
