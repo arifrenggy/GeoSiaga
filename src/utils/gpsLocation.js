@@ -20,6 +20,8 @@
  * - Izin ditolak/timeout/gagal -> pesan jujur; lokasi tidak dikarang.
  */
 
+import { formatDateTimeInZone, timezoneForLongitude } from './timezone.js';
+
 export const GPS_LOCATION_STORAGE_KEY = 'geosiaga_gps_location';
 export const NOTIFICATION_CITY_STORAGE_KEY = 'geosiaga_notification_city';
 
@@ -77,8 +79,41 @@ export function normalizeGpsLocation(input) {
       typeof input.savedAt === 'string' && !Number.isNaN(Date.parse(input.savedAt))
         ? input.savedAt
         : null,
+    // Waktu posisi sebenarnya dari perangkat; berbeda dari savedAt bila
+    // titik berasal dari cache. Sumber dan status cache ikut disimpan agar
+    // UI tidak menyamarkan posisi lama/perkiraan sebagai GPS segar.
+    positionAt:
+      typeof input.positionAt === 'string' && !Number.isNaN(Date.parse(input.positionAt))
+        ? input.positionAt
+        : null,
+    positionSource: cleanText(input.positionSource, 60),
+    isCached: input.isCached === true,
     isGps: true
   }, input);
+}
+
+/**
+ * Ringkasan jujur satu posisi GPS: akurasi perkiraan, sumber tahap yang
+ * berhasil, dan waktu posisi sebenarnya (bukan waktu tombol ditekan).
+ */
+export function gpsPositionSummary(input) {
+  const gps = normalizeGpsLocation(input);
+  if (!gps) return '';
+  const parts = [];
+  if (gps.accuracy !== null) {
+    parts.push(
+      gps.accuracy >= 1000
+        ? `akurasi ±${(gps.accuracy / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
+        : `akurasi ±${gps.accuracy.toLocaleString('id-ID')} m`
+    );
+  }
+  if (gps.positionSource) parts.push(`sumber: ${gps.positionSource}`);
+  else if (gps.isCached) parts.push('sumber: posisi tersimpan perangkat (cache)');
+  const positionTime = gps.positionAt
+    ? formatDateTimeInZone(gps.positionAt, timezoneForLongitude(gps.lon))
+    : '';
+  if (positionTime) parts.push(`waktu posisi: ${positionTime}`);
+  return parts.join(' • ');
 }
 
 /** Kota/lokasi biasa (bukan GPS) yang valid, atau null. */
@@ -195,19 +230,26 @@ export function applyClearGpsLocation(state) {
 /** Pesan jujur untuk kegagalan geolocation; tidak mengarang lokasi. */
 export function gpsErrorMessage(error) {
   const code = error?.code;
+  const triedAllStages = Array.isArray(error?.attempts) && error.attempts.length >= 3;
+  const triedText = triedAllStages
+    ? ' Sudah dicoba posisi tersimpan, GPS presisi, dan jaringan/Wi-Fi.'
+    : '';
   if (code === 1) {
-    return 'Izin lokasi ditolak. GeoSiaga tidak memakai lokasi apa pun; Anda tetap bisa memilih kota secara manual. Untuk mengizinkan, ubah izin lokasi situs ini di pengaturan peramban.';
+    return 'Izin lokasi ditolak. GeoSiaga tidak memakai lokasi apa pun dan lokasi tidak diubah. Untuk mengizinkan, buka pengaturan izin lokasi untuk situs/aplikasi GeoSiaga di peramban atau Pengaturan HP, pilih Izinkan, dan pastikan saklar Lokasi HP menyala. Anda tetap bisa memilih kota secara manual.';
   }
   if (code === 2) {
-    return 'Posisi GPS tidak tersedia saat ini (sinyal lemah atau layanan lokasi mati). Lokasi tidak diubah; coba lagi di tempat terbuka atau pilih kota manual.';
+    return `Posisi tidak tersedia saat ini.${triedText} Kemungkinan saklar Lokasi HP mati, layanan lokasi dibatasi, atau sinyal sangat lemah. Nyalakan Lokasi di Pengaturan HP, nyalakan data/Wi-Fi, lalu coba lagi di tempat terbuka. Lokasi tidak diubah; Anda tetap bisa memilih kota secara manual.`;
   }
   if (code === 3) {
-    return 'Permintaan lokasi kehabisan waktu (timeout). Lokasi tidak diubah; coba lagi atau pilih kota manual.';
+    return `Permintaan lokasi kehabisan waktu (timeout).${triedText} Pastikan saklar Lokasi HP menyala, lalu coba lagi di luar ruangan atau dekat jendela dan beri waktu sampai pencarian selesai. Lokasi tidak diubah; Anda tetap bisa memilih kota secara manual.`;
   }
-  if (error?.message && /tidak didukung/i.test(error.message)) {
-    return 'Peramban ini tidak mendukung geolocation. Pilih kota secara manual.';
+  if (code === 'insecure') {
+    return 'Lokasi hanya bisa diminta melalui koneksi aman HTTPS. Buka GeoSiaga dari alamat resminya, atau pilih kota secara manual.';
   }
-  return 'Gagal mendapatkan lokasi GPS. Lokasi tidak diubah; coba lagi atau pilih kota manual.';
+  if (code === 'unsupported' || (error?.message && /tidak didukung/i.test(error.message))) {
+    return 'Peramban ini tidak mendukung geolocation. Coba peramban lain yang mendukung lokasi, atau pilih kota secara manual.';
+  }
+  return 'Gagal mendapatkan lokasi. Lokasi tidak diubah; periksa saklar Lokasi dan izin lokasi HP, coba lagi, atau pilih kota secara manual.';
 }
 
 // --- Penyimpanan lokal (storage bisa disuntik untuk pengujian) ---

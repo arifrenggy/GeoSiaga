@@ -377,8 +377,11 @@ Aturan mainnya:
 ## Privasi & Data Lokal
 
 - **Tanpa akun.** GeoSiaga tidak meminta nama, email, atau kata sandi.
-- **GPS bersifat opt-in.** Koordinat presisi tersimpan di perangkat Anda dan
-  hanya dikirim ke server bila Anda secara eksplisit menjadikannya lokasi
+- **Lokasi perangkat bersifat opt-in.** Pencarian dilakukan bertahap: posisi
+  tersimpan perangkat, GPS presisi, lalu lokasi perkiraan jaringan/Wi-Fi.
+  Akurasi, sumber, dan waktu posisi ditampilkan apa adanya, termasuk bila
+  titik berasal dari cache. Koordinat tersimpan di perangkat Anda dan hanya
+  dikirim ke server bila Anda secara eksplisit menjadikannya lokasi
   notifikasi/favorit. Koordinat di luar Indonesia ditolak untuk notifikasi.
 - **Data perangkat** (preferensi notifikasi, lokasi favorit, checklist tas
   siaga, kontak keluarga, tren Eco-Health) tersimpan di `localStorage`

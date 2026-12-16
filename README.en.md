@@ -178,8 +178,11 @@ Web Push works only after adding GeoSiaga to the Home Screen.
 
 ## Privacy
 
-No accounts. GPS is opt-in and stays on your device unless you explicitly make
-it a notification/favorite location. Preferences, favorites, go-bag checklist,
+No accounts. Device location is opt-in and is requested in stages: the
+device's saved position, precise GPS, then an approximate network/Wi-Fi
+position. Accuracy, source, and position time are shown honestly, including
+when a point comes from cache. Coordinates stay on your device unless you
+explicitly make them a notification/favorite location. Preferences, favorites, go-bag checklist,
 family contacts, and the Eco-Health trend live in your browser's
 `localStorage`. The server stores only push subscriptions (device endpoint,
 browser push keys, chosen locations, preferences, and that device's alert

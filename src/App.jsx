@@ -132,6 +132,7 @@ export function App() {
     useGpsForNotifications,
     clearGpsLocation,
     gpsLoading,
+    gpsStatus,
     gpsError
   } = useGeolocation();
 
@@ -717,6 +718,7 @@ export function App() {
         onOpenSearch={() => setIsSearchOpen(true)}
         onGpsClick={() => setIsGpsConsentOpen(true)}
         gpsLoading={gpsLoading}
+        gpsStatus={gpsStatus}
         isDark={isDark}
         onToggleDark={toggleDarkMode}
         onRefresh={handleManualRefresh}
@@ -773,6 +775,7 @@ export function App() {
             gpsLocation={gpsLocation}
             notificationCity={notificationCity}
             gpsLoading={gpsLoading}
+            gpsStatus={gpsStatus}
             gpsError={gpsError}
             onRequestGps={requestGpsLocation}
             onClearGps={clearGpsLocation}

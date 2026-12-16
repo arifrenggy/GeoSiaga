@@ -17,7 +17,7 @@ import {
   storedEndpointFingerprint
 } from '../../utils/push.js';
 import { useModalA11y } from '../../hooks/useModalA11y.js';
-import { isInIndonesia, isSamePoint } from '../../utils/gpsLocation.js';
+import { gpsPositionSummary, isInIndonesia, isSamePoint } from '../../utils/gpsLocation.js';
 
 const TYPE_LABELS = Object.fromEntries(NOTIFICATION_TYPES.map((t) => [t.key, t.label]));
 
@@ -525,8 +525,8 @@ export function NotificationSettingsModal({
           {gpsLocation ? (
             <>
               <p style={hintStyle}>
-                Tersimpan lokal di perangkat ini: {gpsLocation.name}
-                {gpsLocation.accuracy ? ` (akurasi ±${gpsLocation.accuracy} m)` : ''}.
+                Tersimpan lokal di perangkat ini: {gpsLocation.detail || gpsLocation.name}
+                {gpsPositionSummary(gpsLocation) ? ` (${gpsPositionSummary(gpsLocation)})` : ''}.
                 {gpsIsNotificationCity
                   ? ' Titik ini adalah lokasi notifikasi Anda karena Anda menjadikannya demikian.'
                   : ' Titik ini belum dikirim ke server notifikasi.'}

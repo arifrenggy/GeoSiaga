@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { getCurrentPosition, reverseGeocode } from '../utils/geo';
 import { INDONESIA_CITIES } from '../utils/cities';
 import {
@@ -8,6 +8,7 @@ import {
   applyUseGpsForNotifications,
   clearGpsLocation as clearStoredGpsLocation,
   gpsErrorMessage,
+  gpsPositionSummary,
   loadGpsLocation,
   loadNotificationCity,
   resolveInitialLocations,
@@ -55,7 +56,9 @@ export function useGeolocation() {
     })
   );
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState(null);
   const [gpsError, setGpsError] = useState(null);
+  const gpsRequestRef = useRef(null);
 
   const { location, gpsLocation, notificationCity } = state;
 
@@ -75,57 +78,84 @@ export function useGeolocation() {
   }, [notificationCity]);
 
   /**
-   * Minta GPS presisi. HANYA dipanggil setelah pengguna membaca
-   * penjelasan privasi dan menekan tombol konfirmasi (opt-in).
+   * Minta lokasi perangkat secara bertahap (cache -> GPS presisi ->
+   * jaringan/Wi-Fi). HANYA dipanggil setelah pengguna membaca penjelasan
+   * privasi dan menekan tombol konfirmasi (opt-in).
    * Gagal/ditolak/timeout -> gpsError jujur, lokasi tidak berubah.
+   * Permintaan kedua saat pencarian berjalan memakai janji yang sama,
+   * agar tidak ada permintaan geolocation yang saling mengganggu.
    */
-  const requestGpsLocation = useCallback(async () => {
-    setGpsLoading(true);
-    setGpsError(null);
-    try {
-      const coords = await getCurrentPosition();
+  const requestGpsLocation = useCallback(() => {
+    if (gpsRequestRef.current) return gpsRequestRef.current;
 
-      // Kota terdekat sebagai label cadangan bila nama tempat gagal dimuat.
-      let closestCity = INDONESIA_CITIES[0];
-      let minDistance = Infinity;
-      INDONESIA_CITIES.forEach((city) => {
-        const dLat = city.lat - coords.latitude;
-        const dLon = city.lon - coords.longitude;
-        const dist = Math.sqrt(dLat * dLat + dLon * dLon);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closestCity = city;
-        }
-      });
+    const request = (async () => {
+      setGpsLoading(true);
+      setGpsError(null);
+      setGpsStatus('Menyiapkan pencarian lokasi…');
+      try {
+        const coords = await getCurrentPosition({
+          onStatus: ({ message }) => setGpsStatus(message)
+        });
 
-      // Nama kampung/desa asli via OpenStreetMap; kalau tak tersedia
-      // (jaringan buruk), jatuh ke label kota terdekat. Pengiriman
-      // koordinat ke OpenStreetMap/Open-Meteo dijelaskan di modal
-      // privasi sebelum izin diminta.
-      const place = await reverseGeocode(coords.latitude, coords.longitude);
-      const gps = saveGpsLocation({
-        name: place ? place.name : `${closestCity.name} (GPS)`,
-        province: place ? '' : closestCity.province,
-        detail: place ? place.detail : '',
-        lat: coords.latitude,
-        lon: coords.longitude,
-        accuracy: coords.accuracy,
-        savedAt: new Date().toISOString(),
-        isGps: true
-      });
-      setState((prev) => applyGpsLocation(prev, gps));
-      return { ok: true, gpsLocation: gps };
-    } catch (err) {
-      console.warn('GPS location request failed:', err);
-      const message = gpsErrorMessage(err);
-      setGpsError(message);
-      return { ok: false, message };
-    } finally {
-      setGpsLoading(false);
-    }
+        // Kota terdekat sebagai label cadangan bila nama tempat gagal dimuat.
+        let closestCity = INDONESIA_CITIES[0];
+        let minDistance = Infinity;
+        INDONESIA_CITIES.forEach((city) => {
+          const dLat = city.lat - coords.latitude;
+          const dLon = city.lon - coords.longitude;
+          const dist = Math.sqrt(dLat * dLat + dLon * dLon);
+          if (dist < minDistance) {
+            minDistance = dist;
+            closestCity = city;
+          }
+        });
+
+        setGpsStatus('Lokasi ditemukan. Mencari nama kelurahan/desa dan wilayahnya…');
+
+        // Nama kampung/desa asli via OpenStreetMap; kalau tak tersedia
+        // (jaringan buruk), jatuh ke label kota terdekat. Pengiriman
+        // koordinat ke OpenStreetMap/Open-Meteo dijelaskan di modal
+        // privasi sebelum izin diminta.
+        const place = await reverseGeocode(coords.latitude, coords.longitude);
+        const gps = saveGpsLocation({
+          name: place ? place.name : `${closestCity.name} (GPS)`,
+          province: place ? place.province : closestCity.province,
+          district: place ? place.district : '',
+          regency: place ? place.regency : '',
+          detail: place ? place.detail : '',
+          lat: coords.latitude,
+          lon: coords.longitude,
+          accuracy: coords.accuracy,
+          savedAt: new Date().toISOString(),
+          positionAt: coords.positionAt,
+          positionSource: coords.sourceLabel,
+          isCached: coords.isCached,
+          isGps: true
+        });
+        setState((prev) => applyGpsLocation(prev, gps));
+        const summary = gpsPositionSummary(gps);
+        const message = `Lokasi ditemukan: ${gps.detail || gps.name}${summary ? ` (${summary})` : ''}.`;
+        setGpsStatus(message);
+        return { ok: true, gpsLocation: gps, message };
+      } catch (err) {
+        console.warn('GPS location request failed:', err);
+        const message = gpsErrorMessage(err);
+        setGpsError(message);
+        setGpsStatus(null);
+        return { ok: false, message };
+      } finally {
+        setGpsLoading(false);
+        gpsRequestRef.current = null;
+      }
+    })();
+
+    gpsRequestRef.current = request;
+    return request;
   }, []);
 
   const selectCity = useCallback((city) => {
+    setGpsError(null);
+    setGpsStatus(null);
     setState((prev) => applySelectCity(prev, city));
   }, []);
 
@@ -142,6 +172,7 @@ export function useGeolocation() {
     const result = applyClearGpsLocation(state);
     setState(result);
     setGpsError(null);
+    setGpsStatus(null);
     return result;
   }, [state]);
 
@@ -155,6 +186,7 @@ export function useGeolocation() {
     clearGpsLocation,
     gpsLoading,
     loading: gpsLoading,
+    gpsStatus,
     gpsError,
     error: gpsError
   };

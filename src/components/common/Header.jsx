@@ -9,6 +9,7 @@ export function Header({
   onOpenSearch,
   onGpsClick,
   gpsLoading,
+  gpsStatus,
   isDark,
   onToggleDark,
   onRefresh,
@@ -186,8 +187,8 @@ export function Header({
           <button
             onClick={onGpsClick}
             disabled={gpsLoading}
-            aria-label="Gunakan lokasi saat ini (GPS)"
-            title="Gunakan lokasi saat ini (GPS) — penjelasan privasi ditampilkan dulu"
+            aria-label={gpsLoading && gpsStatus ? gpsStatus : 'Gunakan lokasi saat ini (GPS)'}
+            title={gpsLoading && gpsStatus ? gpsStatus : 'Gunakan lokasi saat ini (GPS) — penjelasan privasi ditampilkan dulu'}
             className={`flat-btn-secondary ${location?.isGps ? 'active' : ''}`}
             style={{
               minWidth: '40px',

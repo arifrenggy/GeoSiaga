@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Compass, ShieldCheck, Trash2, Loader2 } from 'lucide-react';
 import { useModalA11y } from '../../hooks/useModalA11y.js';
-import { isInIndonesia, isSamePoint } from '../../utils/gpsLocation.js';
+import { gpsPositionSummary, isInIndonesia, isSamePoint } from '../../utils/gpsLocation.js';
 
 /**
  * Penjelasan privasi SEBELUM izin GPS diminta (opt-in eksplisit).
@@ -14,12 +14,18 @@ export function GpsConsentModal({
   gpsLocation,
   notificationCity,
   gpsLoading,
+  gpsStatus,
   gpsError,
   onRequestGps,
   onClearGps
 }) {
-  const modalRef = useModalA11y({ isOpen, onClose });
   const [message, setMessage] = useState('');
+  const handleClose = () => {
+    // Jangan tutup di tengah pencarian: status tahap harus tetap terlihat
+    // dan pengguna tidak menekan permintaan kedua yang tumpang tindih.
+    if (!gpsLoading) onClose?.();
+  };
+  const modalRef = useModalA11y({ isOpen, onClose: handleClose });
 
   if (!isOpen) return null;
 
@@ -34,7 +40,8 @@ export function GpsConsentModal({
     setMessage('');
     const result = await onRequestGps?.();
     if (result?.ok) {
-      onClose?.();
+      // Tetap terbuka agar akurasi, sumber, dan waktu posisi terbaca.
+      setMessage(result.message || 'Lokasi ditemukan.');
     }
     // Gagal: modal tetap terbuka, gpsError dari hook ditampilkan apa adanya.
   };
@@ -49,7 +56,7 @@ export function GpsConsentModal({
   };
 
   return (
-    <div className="modal-overlay animate-fade-in" onClick={onClose}>
+    <div className="modal-overlay animate-fade-in" onClick={handleClose}>
       <div
         ref={modalRef}
         role="dialog"
@@ -80,24 +87,24 @@ export function GpsConsentModal({
               Gunakan lokasi saat ini
             </h3>
           </div>
-          <button onClick={onClose} className="flat-btn-secondary" style={{ padding: '6px', minWidth: '44px', minHeight: '44px' }} aria-label="Tutup penjelasan lokasi GPS">
+          <button onClick={handleClose} disabled={gpsLoading} className="flat-btn-secondary" style={{ padding: '6px', minWidth: '44px', minHeight: '44px' }} aria-label="Tutup penjelasan lokasi GPS">
             <X size={18} />
           </button>
         </div>
 
         <div style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '500', lineHeight: 1.6 }}>
           <p style={{ margin: '0 0 0.6rem 0' }}>
-            GeoSiaga akan meminta izin lokasi presisi ke peramban Anda. Lokasi itu dipakai
+            GeoSiaga akan meminta izin lokasi ke peramban Anda. Lokasi itu dipakai
             untuk jarak yang lebih tepat ke gempa, gunung api, dan titik panas, serta
             perkiraan guncangan di titik Anda.
           </p>
           <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
             <li>
-              Koordinat GPS <strong>tersimpan lokal di perangkat ini</strong> (localStorage)
+              Koordinat lokasi <strong>tersimpan lokal di perangkat ini</strong> (localStorage)
               dan bisa Anda hapus kapan saja di sini.
             </li>
             <li>
-              Koordinat GPS <strong>tidak dikirim ke server notifikasi GeoSiaga</strong> hanya
+              Koordinat lokasi <strong>tidak dikirim ke server notifikasi GeoSiaga</strong> hanya
               karena GPS aktif. Ia baru dikirim bila Anda sendiri menjadikannya lokasi
               notifikasi atau favorit di Pengaturan Notifikasi.
             </li>
@@ -106,8 +113,13 @@ export function GpsConsentModal({
               ke OpenStreetMap (Nominatim) dan Open-Meteo saat data dimuat.
             </li>
             <li>
-              Bila izin ditolak atau GPS gagal, lokasi tidak dikarang — Anda tetap bisa
-              memilih kota secara manual.
+              Pencarian dilakukan bertahap: posisi tersimpan perangkat, lalu GPS
+              presisi, lalu lokasi perkiraan jaringan/Wi-Fi. Di dalam ruangan
+              prosesnya bisa memakan waktu; status tahapnya ditampilkan di sini.
+            </li>
+            <li>
+              Bila izin ditolak atau semua tahap gagal, lokasi tidak dikarang —
+              Anda tetap bisa memilih kota secara manual.
             </li>
           </ul>
         </div>
@@ -116,8 +128,8 @@ export function GpsConsentModal({
           <div style={{ padding: '0.75rem 0.9rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)', fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-main)', lineHeight: 1.5 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <ShieldCheck size={15} color="var(--color-secondary)" strokeWidth={2.5} />
-              GPS tersimpan di perangkat ini: {gpsLocation.name}
-              {gpsLocation.accuracy ? ` (akurasi ±${gpsLocation.accuracy} m)` : ''}
+              GPS tersimpan di perangkat ini: {gpsLocation.detail || gpsLocation.name}
+              {gpsPositionSummary(gpsLocation) ? ` (${gpsPositionSummary(gpsLocation)})` : ''}
             </span>
             {gpsIsNotificationCity ? (
               <span style={{ display: 'block', marginTop: '0.3rem', color: 'var(--text-muted)' }}>
@@ -138,6 +150,11 @@ export function GpsConsentModal({
           </div>
         ) : null}
 
+        {gpsLoading && gpsStatus ? (
+          <p role="status" aria-live="polite" style={{ margin: 0, fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-main)', lineHeight: 1.5 }}>
+            {gpsStatus}
+          </p>
+        ) : null}
         {gpsError ? (
           <p role="alert" style={{ margin: 0, fontSize: '0.82rem', fontWeight: '700', color: 'var(--color-danger)', lineHeight: 1.5 }}>
             {gpsError}
@@ -173,11 +190,12 @@ export function GpsConsentModal({
           ) : null}
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
+            disabled={gpsLoading}
             className="flat-btn-secondary"
             style={{ minHeight: '42px', padding: '0.55rem 1rem', fontWeight: '700', fontSize: '0.85rem' }}
           >
-            Batal
+            {message ? 'Tutup' : 'Batal'}
           </button>
         </div>
       </div>
