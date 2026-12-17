@@ -133,10 +133,9 @@ export function localPackEntry(center, packs = LOCAL_FACILITY_PACKS) {
       source: pack.source,
       sourceUrl: FACILITIES_SOURCE_URL,
       note:
-        `Layanan OpenStreetMap/Overpass sedang tidak bisa dihubungi, jadi daftar ini ` +
-        `memakai paket data lokal wilayah ${pack.label} yang disimpan GeoSiaga ` +
+        `OpenStreetMap tidak bisa dihubungi. Daftar ini memakai paket data lokal wilayah ${pack.label} tersimpan GeoSiaga ` +
         `(diambil ${pack.fetchedAt.slice(0, 10)}, lisensi ${pack.license}). ` +
-        `Fasilitas bisa sudah berubah; perbarui pencarian bila layanan pulih. ` +
+        `Fasilitas bisa sudah berubah; cari ulang bila layanan pulih. ` +
         FACILITIES_COMPLETENESS_NOTE,
       facilities
     };
@@ -246,8 +245,8 @@ export function createFacilitiesHandler({
         kind: timeout ? 'timeout' : 'network',
         status: timeout ? 504 : 502,
         error: timeout
-          ? 'Pencarian fasilitas ke OpenStreetMap/Overpass kehabisan waktu (timeout). Ini bukan berarti tidak ada fasilitas; coba lagi nanti.'
-          : 'OpenStreetMap/Overpass tidak bisa dihubungi dari server GeoSiaga. Ini bukan berarti tidak ada fasilitas; coba lagi nanti.'
+          ? 'Pencarian fasilitas terlalu lama (timeout). Ini bukan berarti tidak ada fasilitas. Coba lagi nanti.'
+          : 'OpenStreetMap tidak bisa dihubungi. Ini bukan berarti tidak ada fasilitas. Coba lagi nanti.'
       });
     }
 
@@ -259,7 +258,7 @@ export function createFacilitiesHandler({
         httpStatus: 429,
         status: 503,
         error:
-          'Layanan OpenStreetMap/Overpass sedang membatasi permintaan (rate limit). Tunggu beberapa menit lalu coba lagi; ini bukan berarti tidak ada fasilitas.'
+          'OpenStreetMap sedang membatasi permintaan (rate limit). Tunggu beberapa menit, lalu coba lagi. Ini bukan berarti tidak ada fasilitas.'
       });
     }
     if (!response.ok) {
@@ -269,7 +268,7 @@ export function createFacilitiesHandler({
         kind: 'http-error',
         httpStatus: response.status,
         status: 502,
-        error: `OpenStreetMap/Overpass mengembalikan status ${response.status}. Ini bukan berarti tidak ada fasilitas; coba lagi nanti.`
+        error: `OpenStreetMap bermasalah (status ${response.status}). Ini bukan berarti tidak ada fasilitas. Coba lagi nanti.`
       });
     }
 
@@ -290,7 +289,7 @@ export function createFacilitiesHandler({
         httpStatus: response.status,
         status: 502,
         error:
-          'Respons OpenStreetMap/Overpass tidak bisa dibaca. Data tidak ditampilkan agar tidak menyesatkan; coba lagi nanti.'
+          'Jawaban OpenStreetMap tidak bisa dibaca. Data tidak ditampilkan agar tidak menyesatkan. Coba lagi nanti.'
       });
     }
 
@@ -303,7 +302,7 @@ export function createFacilitiesHandler({
         httpStatus: response.status,
         status: 502,
         error:
-          'Format data OpenStreetMap/Overpass tidak dikenali. Data tidak ditampilkan agar tidak menyesatkan; coba lagi nanti.'
+          'Data OpenStreetMap tidak dikenali. Data tidak ditampilkan agar tidak menyesatkan. Coba lagi nanti.'
       });
     }
     // Overpass bisa mengembalikan hasil parsial dengan remark timeout.
@@ -316,7 +315,7 @@ export function createFacilitiesHandler({
         httpStatus: response.status,
         status: 504,
         error:
-          'Pencarian fasilitas ke OpenStreetMap/Overpass kehabisan waktu (timeout). Ini bukan berarti tidak ada fasilitas; coba lagi nanti.'
+          'Pencarian fasilitas terlalu lama (timeout). Ini bukan berarti tidak ada fasilitas. Coba lagi nanti.'
       });
     }
 
@@ -361,7 +360,7 @@ export function createFacilitiesHandler({
         {
           available: false,
           error:
-            'Koordinat tidak valid atau berada di luar wilayah Indonesia. Fasilitas terdekat hanya dicari untuk lokasi di Indonesia.'
+            'Titik tidak valid/di luar Indonesia. Fasilitas hanya dicari di Indonesia.'
         },
         400
       );
@@ -392,8 +391,7 @@ export function createFacilitiesHandler({
           {
             ...successBody({ ...cachedEntry, stale: true }, { cached: true }),
             note:
-              `Sumber OpenStreetMap/Overpass sedang tidak bisa dihubungi (${result.error}) ` +
-              `Menampilkan hasil tersimpan dari ${cachedEntry.fetchedAt}; fasilitas bisa sudah berubah. ` +
+              `OpenStreetMap tidak bisa dihubungi. Menampilkan hasil tersimpan ${cachedEntry.fetchedAt}; fasilitas bisa sudah berubah. ` +
               FACILITIES_COMPLETENESS_NOTE
           },
           200,
@@ -412,7 +410,7 @@ export function createFacilitiesHandler({
     const body = successBody(result.entry, { cached: false });
     if (result.partial) {
       body.note =
-        'Pencarian ke OpenStreetMap/Overpass kehabisan waktu di tengah jalan, jadi daftar ini mungkin belum lengkap. ' +
+        'Pencarian berhenti di tengah jalan, daftar ini mungkin belum lengkap. ' +
         FACILITIES_COMPLETENESS_NOTE;
     }
     return json(body, 200, 'public, max-age=900');

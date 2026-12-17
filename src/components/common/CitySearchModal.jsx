@@ -127,7 +127,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Pilih Lokasi Anda"
+        aria-label="Pilih lokasi"
         tabIndex={-1}
         className="flat-card animate-fade-in"
         style={{
@@ -160,7 +160,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
                 <Compass size={18} strokeWidth={2.5} />
               </div>
               <h3 style={{ fontSize: '1.15rem', fontWeight: '800', margin: 0, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-                Pilih Lokasi Anda
+                Pilih lokasi
               </h3>
             </div>
             <button
@@ -179,10 +179,10 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
             <input
               ref={inputRef}
               type="text"
-              aria-label="Cari kota, kabupaten, desa, atau nama tempat"
+              aria-label="Cari kota, desa, atau tempat"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari kota, kabupaten, desa, atau nama tempat..."
+              placeholder="Cari kota, desa, atau tempat..."
               style={{
                 width: '100%',
                 padding: '0.75rem 2.2rem 0.75rem 2.5rem',
@@ -198,7 +198,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                aria-label="Hapus kata kunci pencarian"
+                aria-label="Hapus pencarian"
                 style={{
                   position: 'absolute',
                   right: '4px',
@@ -292,7 +292,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
         <div style={{ flex: 1, overflowY: 'auto', padding: '0.85rem 1.25rem', backgroundColor: 'var(--bg-card)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>
-              Menampilkan {Math.min(filteredCities.length, 80)} dari {filteredCities.length} kota & kabupaten
+              {Math.min(filteredCities.length, 80)} dari {filteredCities.length} kota/kabupaten
             </span>
           </div>
 
@@ -300,7 +300,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
           {(remoteLoading || remoteResults.length > 0) && (
             <div style={{ marginBottom: '0.85rem' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.45rem' }}>
-                {remoteLoading ? 'Mencari nama tempat lain...' : 'Nama tempat lain (desa/kampung):'}
+                {remoteLoading ? 'Mencari tempat lain…' : 'Desa/kampung lain:'}
               </span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.4rem' }}>
                 {remoteResults.map((place) => {
@@ -337,9 +337,9 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
 
           {filteredCities.length === 0 && remoteResults.length === 0 && !remoteLoading ? (
             <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
-              <p style={{ fontSize: '0.95rem', fontWeight: '700', margin: 0, color: 'var(--text-main)' }}>Tidak ditemukan kota "{searchTerm}".</p>
+              <p style={{ fontSize: '0.95rem', fontWeight: '700', margin: 0, color: 'var(--text-main)' }}>"{searchTerm}" tidak ditemukan.</p>
               <p style={{ fontSize: '0.8rem', marginTop: '0.35rem' }}>
-                Periksa ejaan, atau cari nama desa/kampung Anda, atau gunakan tombol GPS di halaman utama.
+                Periksa ejaan, cari nama desa Anda, atau pakai tombol GPS.
               </p>
             </div>
           ) : (
@@ -410,7 +410,7 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
         {/* Footer info */}
         <div className="city-modal-footer" style={{ padding: '0.85rem 1.25rem', borderTop: 'var(--border-thick)', backgroundColor: 'var(--bg-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)' }}>
           <span className="esc-hint">Tekan ESC untuk menutup</span>
-          <span>BMKG Official 38 Provinsi (515 Wilayah)</span>
+          <span>Data wilayah BMKG: 38 provinsi, 515 wilayah</span>
         </div>
       </div>
     </div>

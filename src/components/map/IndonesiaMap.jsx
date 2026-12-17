@@ -208,8 +208,8 @@ function CustomMapControls({ onResetNusantara, onFocusCity, cityName }) {
 
       <button
         onClick={onResetNusantara}
-        title="Reset tampilan ke seluruh Nusantara"
-        aria-label="Reset tampilan Nusantara"
+        title="Lihat seluruh Indonesia"
+        aria-label="Lihat seluruh Indonesia"
         style={{
           padding: '6px 10px',
           minHeight: '36px',
@@ -313,7 +313,7 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
           <button
             onClick={() => setShowCities(!showCities)}
-            aria-label="Toggle layer stasiun kota"
+            aria-label="Tampilkan/sembunyikan kota"
             style={{
               padding: '5px 10px',
               minHeight: '32px',
@@ -336,7 +336,7 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
 
           <button
             onClick={() => setShowEarthquakes(!showEarthquakes)}
-            aria-label="Toggle layer gempa bumi BMKG"
+            aria-label="Tampilkan/sembunyikan gempa BMKG"
             style={{
               padding: '5px 10px',
               minHeight: '32px',
@@ -359,7 +359,7 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
 
           <button
             onClick={() => setShowVolcanoes(!showVolcanoes)}
-            aria-label="Toggle layer gunung api PVMBG"
+            aria-label="Tampilkan/sembunyikan gunung api"
             style={{
               padding: '5px 10px',
               minHeight: '32px',
@@ -382,7 +382,7 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
 
           <button
             onClick={() => setShowHotspots(!showHotspots)}
-            aria-label="Toggle layer titik panas karhutla"
+            aria-label="Tampilkan/sembunyikan titik panas"
             style={{
               padding: '5px 10px',
               minHeight: '32px',
@@ -482,7 +482,7 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
                         width: '100%'
                       }}
                     >
-                      Zoom & Pantau Kota Ini
+                      Lihat kota ini
                     </button>
                   </div>
                 </Popup>
@@ -548,7 +548,7 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
                           width: '100%'
                         }}
                       >
-                        Fokus ke Titik Ini
+                        Lihat titik ini
                       </button>
                     </div>
                   </Popup>
@@ -594,12 +594,12 @@ export function IndonesiaMap({ currentLocation, earthquakes, hotspots = [], onSe
                         {status.code} ({status.name})
                       </span>
                       <p style={{ margin: '2px 0', fontSize: '0.75rem', color: '#4b5563', fontWeight: '600' }}>
-                        {v.elevation ? `Elevasi: ${v.elevation} mdpl` : 'Elevasi belum tersedia'} · {v.province}
+                        {v.elevation ? `Tinggi: ${v.elevation} mdpl` : 'Tinggi belum tersedia'} · {v.province}
                       </p>
                       <p style={{ margin: '2px 0 0 0', fontSize: '0.7rem', color: '#6b7280' }}>
                         {v.dangerRadiusKm > 0
-                          ? `Radius bahaya PVMBG: ${v.dangerRadiusKm} km`
-                          : 'Radius bahaya resmi belum tersedia'}
+                          ? `Zona bahaya PVMBG: radius ${v.dangerRadiusKm} km`
+                          : 'Zona bahaya resmi belum tersedia'}
                       </p>
                     </div>
                   </Popup>

@@ -6,42 +6,42 @@ const EMERGENCY_CONTACTS = [
   {
     number: '112',
     name: 'Panggilan Darurat Nasional',
-    desc: 'Layanan Terpadu Bebas Pulsa (Polisi, Ambulans, Damkar, Bencana)',
+    desc: 'Gratis: polisi, ambulans, damkar, bencana',
     color: '#ef4444',
     bg: '#fef2f2'
   },
   {
     number: '115',
     name: 'BASARNAS',
-    desc: 'Badan Nasional Pencarian & Pertolongan Bencana / Evakuasi',
+    desc: 'Pencarian, pertolongan, dan evakuasi',
     color: '#f97316',
     bg: '#fff7ed'
   },
   {
     number: '119',
     name: 'Ambulans & Kemenkes (PSC 119)',
-    desc: 'Layanan Gawat Darurat Medis & Ambulans Rumah Sakit',
+    desc: 'Darurat medis dan ambulans',
     color: '#10b981',
     bg: '#ecfdf5'
   },
   {
     number: '113',
     name: 'Pemadam Kebakaran (Damkar)',
-    desc: 'Kebakaran, Penyelamatan Runtuhan, & Penanganan Bahaya',
+    desc: 'Kebakaran dan penyelamatan',
     color: '#dc2626',
     bg: '#fef2f2'
   },
   {
     number: '110',
     name: 'Kepolisian RI',
-    desc: 'Layanan Keamanan & Ketertiban Masyarakat',
+    desc: 'Keamanan dan ketertiban',
     color: '#3b82f6',
     bg: '#eff6ff'
   },
   {
     number: '123',
     name: 'PLN Gangguan Listrik',
-    desc: 'Lapor Kabel Terputus, Korsleting, & Pemadaman Pascabencana',
+    desc: 'Kabel putus, korsleting, listrik padam',
     color: '#f59e0b',
     bg: '#fffbeb'
   }
@@ -122,7 +122,7 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
                 Tanggap Bencana & Kontak Darurat
               </h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0', fontWeight: '500', lineHeight: 1.3 }}>
-                Panduan Kesiapsiagaan & Hotline Bencana Resmi Indonesia
+                Nomor darurat resmi Indonesia
               </p>
             </div>
           </div>
@@ -196,7 +196,7 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
             }}
           >
             <Activity size={14} strokeWidth={2.5} />
-            <span>Mitigasi Gempa</span>
+            <span>Gempa</span>
           </button>
 
           <button
@@ -269,7 +269,7 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
                 lineHeight: 1.4
               }}>
                 <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>Panggilan 112 dapat dihubungi dari semua operator seluler bebas pulsa, bahkan saat ponsel terkunci.</span>
+                <span>112 gratis dari semua operator, juga saat HP terkunci.</span>
               </div>
 
               {/* Emergency Contact List */}
@@ -344,34 +344,34 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)' }}>
                 <h4 style={{ fontSize: '0.925rem', fontWeight: '800', color: 'var(--color-accent)', marginBottom: '0.45rem' }}>
-                  1. Saat Guncangan Terjadi (DROP, COVER, HOLD ON)
+                  1. Saat gempa terasa
                 </h4>
                 <ul style={{ fontSize: '0.8rem', color: 'var(--text-main)', paddingLeft: '1.15rem', lineHeight: 1.55, fontWeight: '500', margin: 0 }}>
-                  <li><strong>Merunduk (Drop)</strong> ke lantai sebelum guncangan merobohkan keseimbangan Anda.</li>
-                  <li><strong>Lindungi Kepala (Cover)</strong> di bawah meja yang kokoh atau lindungi kepala dengan tas/bantal/lengan.</li>
-                  <li><strong>Bertahan (Hold On)</strong> pegang kaki meja hingga guncangan benar-benar reda.</li>
-                  <li>Jauhi kaca jendela, cermin, lemari tinggi, dan benda yang berisiko jatuh.</li>
+                  <li><strong>Merunduk</strong> ke lantai agar tidak jatuh.</li>
+                  <li><strong>Lindungi kepala</strong>: berlindung di bawah meja kokoh, atau tutup kepala dengan tas, bantal, atau lengan.</li>
+                  <li><strong>Pegang kaki meja</strong> sampai guncangan berhenti.</li>
+                  <li>Jauhi kaca, cermin, lemari tinggi, dan benda yang bisa jatuh.</li>
                 </ul>
               </div>
 
               <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)' }}>
                 <h4 style={{ fontSize: '0.925rem', fontWeight: '800', color: 'var(--color-danger)', marginBottom: '0.45rem' }}>
-                  2. Jika Berada di Gedung Bertingkat
+                  2. Di gedung bertingkat
                 </h4>
                 <ul style={{ fontSize: '0.8rem', color: 'var(--text-main)', paddingLeft: '1.15rem', lineHeight: 1.55, fontWeight: '500', margin: 0 }}>
-                  <li><strong>JANGAN gunakan lift / elevator</strong>. Selalu gunakan tangga darurat.</li>
-                  <li>Jangan panik berebut keluar pintu secara bersamaan untuk mencegah penumpukan massa.</li>
+                  <li><strong>Jangan pakai lift.</strong> Pakai tangga darurat.</li>
+                  <li>Keluar bergantian, jangan berebut di pintu.</li>
                 </ul>
               </div>
 
               <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)' }}>
                 <h4 style={{ fontSize: '0.925rem', fontWeight: '800', color: 'var(--color-secondary)', marginBottom: '0.45rem' }}>
-                  3. Pasca Guncangan Mereda
+                  3. Setelah guncangan berhenti
                 </h4>
                 <ul style={{ fontSize: '0.8rem', color: 'var(--text-main)', paddingLeft: '1.15rem', lineHeight: 1.55, fontWeight: '500', margin: 0 }}>
-                  <li>Segera matikan kompor gas dan saklar listrik utama untuk mencegah kebakaran.</li>
-                  <li>Evakuasi ke titik kumpul terbuka yang jauh dari tiang listrik, baliho, dan tembok retak.</li>
-                  <li>Pantau pembaruan gempa susulan resmi BMKG di aplikasi GeoSiaga.</li>
+                  <li>Matikan kompor gas dan listrik utama agar tidak kebakaran.</li>
+                  <li>Ke tempat terbuka, jauh dari tiang listrik, baliho, dan tembok retak.</li>
+                  <li>Pantau info gempa susulan resmi dari BMKG.</li>
                 </ul>
               </div>
             </div>
@@ -382,14 +382,14 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)' }}>
                 <h4 style={{ fontSize: '0.925rem', fontWeight: '800', color: 'var(--color-danger)', marginBottom: '0.45rem' }}>
-                  Saat Kualitas Udara Tidak Sehat (AQI &gt; 150)
+                  Saat udara tidak sehat (AQI di atas 150)
                 </h4>
                 <ul style={{ fontSize: '0.8rem', color: 'var(--text-main)', paddingLeft: '1.15rem', lineHeight: 1.55, fontWeight: '500', margin: 0 }}>
-                  <li><strong>Wajib Masker Respirator</strong>: Gunakan masker standar N95, KN95, atau KF94 saat keluar ruangan. Masker kain tipis tidak mampu menyaring partikel mikro PM2.5.</li>
-                  <li><strong>Tutup Jendela & Ventilasi</strong>: Cegah masuknya polusi luar ruangan ke dalam kamar dan ruang keluarga.</li>
-                  <li><strong>Gunakan Pembersih Udara</strong>: Nyalakan HEPA Air Purifier jika tersedia di dalam ruangan.</li>
-                  <li><strong>Batasi Aktivitas Berat</strong>: Hindari jogging atau bersepeda di pinggir jalan raya utama pada jam sibuk.</li>
-                  <li><strong>Lindungi Anak & Lansia</strong>: Kelompok rentan pernapasan/asma sebaiknya tetap berada di dalam ruangan.</li>
+                  <li><strong>Pakai masker N95, KN95, atau KF94</strong> saat keluar. Masker kain tipis tidak menyaring debu halus PM2.5.</li>
+                  <li><strong>Tutup jendela</strong> agar udara kotor tidak masuk rumah.</li>
+                  <li><strong>Nyalakan pembersih udara HEPA</strong> bila ada.</li>
+                  <li><strong>Kurangi olahraga berat</strong> di dekat jalan ramai, terutama jam sibuk.</li>
+                  <li><strong>Anak, lansia, dan penderita asma</strong> sebaiknya tetap di dalam rumah.</li>
                 </ul>
               </div>
             </div>
@@ -400,22 +400,22 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)' }}>
                 <h4 style={{ fontSize: '0.925rem', fontWeight: '800', color: 'var(--color-primary)', marginBottom: '0.45rem' }}>
-                  Mitigasi Ancaman Tsunami (Pedoman BMKG)
+                  Tsunami (pedoman BMKG)
                 </h4>
                 <ul style={{ fontSize: '0.8rem', color: 'var(--text-main)', paddingLeft: '1.15rem', lineHeight: 1.55, fontWeight: '500', margin: 0 }}>
-                  <li><strong>Metode 20-20-20</strong>: Jika merasakan gempa selama lebih dari <strong>20 detik</strong> di wilayah pantai, Anda memiliki waktu sekitar <strong>20 menit</strong> untuk evakuasi ke ketinggian minimal <strong>20 meter</strong>.</li>
-                  <li>Jika air laut surut secara tiba-tiba setelah gempa, <strong>SEGERA lari menjauhi pantai</strong> menuju perbukitan atau gedung tinggi evakuasi.</li>
+                  <li><strong>Aturan 20-20-20</strong>: bila gempa terasa lebih dari <strong>20 detik</strong> di pantai, Anda punya waktu sekitar <strong>20 menit</strong> untuk naik ke tempat setinggi minimal <strong>20 meter</strong>.</li>
+                  <li>Bila air laut tiba-tiba surut setelah gempa, <strong>SEGERA lari menjauhi pantai</strong> ke bukit atau gedung evakuasi.</li>
                 </ul>
               </div>
 
               <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)' }}>
                 <h4 style={{ fontSize: '0.925rem', fontWeight: '800', color: 'var(--color-accent)', marginBottom: '0.45rem' }}>
-                  Perlindungan Radiasi UV Ekstrem (UV 8+)
+                  Sinar UV sangat kuat (UV 8+)
                 </h4>
                 <ul style={{ fontSize: '0.8rem', color: 'var(--text-main)', paddingLeft: '1.15rem', lineHeight: 1.55, fontWeight: '500', margin: 0 }}>
-                  <li>Gunakan tabir surya (*Sunscreen SPF 30+*) setiap 2 jam saat terpapar sinar matahari.</li>
-                  <li>Gunakan topi bertepi lebar, pakaian lengan panjang, dan kacamata anti-UV.</li>
-                  <li>Hindari paparan sinar langsung di jam puncak (10.00 – 15.00 WIB).</li>
+                  <li>Pakai tabir surya SPF 30+ tiap 2 jam di luar ruangan.</li>
+                  <li>Pakai topi lebar, lengan panjang, dan kacamata anti-UV.</li>
+                  <li>Hindari matahari langsung pukul 10.00–15.00 WIB.</li>
                 </ul>
               </div>
             </div>
@@ -437,7 +437,7 @@ export function EmergencyGuideModal({ isOpen, onClose }) {
           fontWeight: '600',
           color: 'var(--text-muted)'
         }}>
-          <span>Pedoman Resmi BNPB, BMKG & Kemenkes RI</span>
+          <span>Sumber pedoman: BNPB, BMKG, Kemenkes RI</span>
           <span style={{ fontWeight: '800', color: 'var(--color-danger)' }}>Bebas Pulsa 112</span>
         </div>
       </div>

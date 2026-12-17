@@ -127,9 +127,9 @@ export async function fetchLatestEarthquake(forceRefresh = false) {
   try {
     const data = await fetchJson('https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json', 5000);
     const gempa = data?.Infogempa?.gempa;
-    if (!gempa) throw new Error('BMKG tidak mengembalikan data gempa terkini');
+    if (!gempa) throw new Error('Data gempa BMKG belum tersedia');
     const formatted = formatBmkgQuake(gempa, 0, null);
-    if (!formatted) throw new Error('Data gempa BMKG tidak valid');
+    if (!formatted) throw new Error('Data gempa BMKG tidak bisa dibaca');
     const result = withMeta(formatted, metaSegar(BMKG_SOURCE, formatted.epoch));
     apiCache.set(cacheKey, result, 60 * 1000);
     return result;
@@ -147,7 +147,7 @@ async function fetchBmkgList({ cacheKey, url, prefix, ttlMs, forceRefresh }) {
   try {
     const data = await fetchJson(url, 8000);
     const list = data?.Infogempa?.gempa;
-    if (!Array.isArray(list)) throw new Error('Format daftar gempa BMKG tidak dikenal');
+    if (!Array.isArray(list)) throw new Error('Daftar gempa BMKG tidak bisa dibaca');
     const formatted = list.map((g, idx) => formatBmkgQuake(g, idx, prefix)).filter(Boolean);
     const result = withMeta(formatted, metaSegar(BMKG_SOURCE));
     apiCache.set(cacheKey, result, ttlMs);
@@ -199,7 +199,7 @@ export async function fetchUsgsEarthquakes(forceRefresh = false) {
   try {
     const data = await fetchJson(url, 10000);
     const fitur = Array.isArray(data?.features) ? data.features : null;
-    if (!fitur) throw new Error('Format katalog USGS tidak dikenal');
+    if (!fitur) throw new Error('Data gempa USGS tidak bisa dibaca');
     const daftar = fitur.map((f) => {
       const p = f.properties || {};
       const [lon, lat, kedalaman] = f.geometry?.coordinates || [];
@@ -217,7 +217,7 @@ export async function fetchUsgsEarthquakes(forceRefresh = false) {
         wilayah: p.place || 'Indonesia',
         // Flag tsunami USGS bukan vonis aman/bahaya; tanpa flag pun tidak diklaim aman.
         potensi: p.tsunami === 1
-          ? 'Ada flag tsunami USGS — cek peringatan resmi BMKG'
+          ? 'USGS menandai kemungkinan tsunami (flag tsunami) — cek peringatan resmi BMKG'
           : POTENSI_TIDAK_DIKETAHUI,
         sumber: 'USGS'
       };
@@ -246,7 +246,7 @@ export async function fetchEmscEarthquakes(forceRefresh = false) {
   try {
     const data = await fetchJson(url, 12000);
     const fitur = Array.isArray(data?.features) ? data.features : null;
-    if (!fitur) throw new Error('Format katalog EMSC tidak dikenal');
+    if (!fitur) throw new Error('Data gempa EMSC tidak bisa dibaca');
     const daftar = fitur.map((f) => {
       const p = f.properties || {};
       const [lon, lat, kedalaman] = f.geometry?.coordinates || [];
@@ -324,7 +324,7 @@ export async function fetchAllEarthquakes(forceRefresh = false) {
     fetchedAt: fetchedTimes[0] || null,
     stale: sources.some((s) => s.stale),
     partial: adaGagal && !semuaGagal,
-    error: semuaGagal ? 'Semua sumber gempa tidak terhubung' : null,
+    error: semuaGagal ? 'Semua sumber gempa sedang tidak terhubung' : null,
     timezone: 'Asia/Jakarta',
     sources
   }));

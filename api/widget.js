@@ -30,7 +30,7 @@ function aqiStatusOf(aqi) {
   if (aqi > 300) return 'Berbahaya';
   if (aqi > 200) return 'Sangat Tidak Sehat';
   if (aqi > 150) return 'Tidak Sehat';
-  if (aqi > 100) return 'Sensitif';
+  if (aqi > 100) return 'Tidak sehat untuk kelompok sensitif';
   if (aqi > 50) return 'Sedang';
   return 'Baik';
 }
@@ -80,7 +80,7 @@ export default async function handler(request) {
       lat: null,
       lon: null,
       aqiStandard: 'US AQI',
-      error: 'Parameter lat dan lon wajib diisi, contoh: /api/widget?lat=-9.6545&lon=120.2631&city=Waingapu'
+      error: 'lat dan lon wajib diisi, contoh: /api/widget?lat=-9.6545&lon=120.2631&city=Waingapu'
     }, 400);
   }
   const lat = Number(latParam);
@@ -93,7 +93,7 @@ export default async function handler(request) {
       lat: Number.isFinite(lat) ? lat : null,
       lon: Number.isFinite(lon) ? lon : null,
       aqiStandard: 'US AQI',
-      error: 'Koordinat di luar wilayah Indonesia'
+      error: 'Titik di luar Indonesia'
     }, 400);
   }
   const locationLabel = city || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;

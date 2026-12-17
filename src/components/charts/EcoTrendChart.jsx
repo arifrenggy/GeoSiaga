@@ -37,7 +37,7 @@ export function EcoTrendChart({ series = [], locationName = '' }) {
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`Tren Eco-Health 7 hari${locationName ? ` di ${locationName}` : ''}: ${coverage} dari ${series.length} hari punya data di perangkat ini`}
+        aria-label={`Tren Eco-Health 7 hari${locationName ? ` di ${locationName}` : ''}: ${coverage} dari ${series.length} hari tercatat di perangkat ini`}
         style={{ width: '100%', height: 'auto', display: 'block' }}
       >
         {/* Garis dasar */}
@@ -133,16 +133,16 @@ export function EcoTrendChart({ series = [], locationName = '' }) {
           <li key={point.dateKey}>
             {labelTanggal(point.dateKey)}:{' '}
             {point.score === null || point.score === undefined
-              ? 'tidak ada data di perangkat ini'
+              ? 'belum tercatat di perangkat ini'
               : `skor ${point.score}/100`}
           </li>
         ))}
       </ul>
 
       <p style={{ margin: '0.6rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600', lineHeight: 1.55 }}>
-        Riwayat ini hanya dari perangkat ini ({coverage} dari {series.length} hari tercatat).
-        Hari kosong berarti aplikasi tidak dibuka atau data tidak segar hari itu — celah
-        tidak diisi perkiraan. Skor hari ini tercatat saat data cuaca dan kualitas udara segar.
+        Riwayat hanya dari perangkat ini ({coverage} dari {series.length} hari tercatat).
+        Hari kosong = aplikasi tidak dibuka atau data hari itu tidak segar; kosong
+        tidak diisi perkiraan. Skor hari ini tercatat saat data cuaca dan udara segar.
       </p>
     </div>
   );

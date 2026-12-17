@@ -56,24 +56,24 @@ export function calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25) {
   const boundedScore = Math.max(0, Math.min(100, finalScore));
 
   // Kategori & Warna
-  let category = 'Sangat Sehat & Optimal';
+  let category = 'Sangat sehat';
   let color = '#10b981';
   let bg = 'rgba(16, 185, 129, 0.15)';
 
   if (boundedScore >= 80) {
-    category = 'Sangat Sehat & Optimal';
+    category = 'Sangat sehat';
     color = '#10b981';
     bg = 'rgba(16, 185, 129, 0.15)';
   } else if (boundedScore >= 60) {
-    category = 'Cukup Baik & Layak';
+    category = 'Cukup baik';
     color = '#f59e0b';
     bg = 'rgba(245, 158, 11, 0.15)';
   } else if (boundedScore >= 40) {
-    category = 'Kurang Sehat / Berisiko';
+    category = 'Kurang sehat';
     color = '#f97316';
     bg = 'rgba(249, 115, 22, 0.15)';
   } else {
-    category = 'Berbahaya Bagi Kesehatan';
+    category = 'Berbahaya';
     color = '#ef4444';
     bg = 'rgba(239, 68, 68, 0.15)';
   }
@@ -84,15 +84,15 @@ export function calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25) {
   // Rekomendasi Aktivitas
   const activities = {
     jogging: {
-      status: safeAqi <= 100 && safeTemp <= 32 ? 'Ideal' : safeAqi <= 150 ? 'Waspada' : 'Hindari',
+      status: safeAqi <= 100 && safeTemp <= 32 ? 'Aman' : safeAqi <= 150 ? 'Hati-hati' : 'Hindari',
       color: safeAqi <= 100 && safeTemp <= 32 ? '#10b981' : safeAqi <= 150 ? '#f59e0b' : '#ef4444'
     },
     cycling: {
-      status: safeAqi <= 100 && safeUv <= 7 ? 'Ideal' : safeAqi <= 150 ? 'Waspada' : 'Hindari',
+      status: safeAqi <= 100 && safeUv <= 7 ? 'Aman' : safeAqi <= 150 ? 'Hati-hati' : 'Hindari',
       color: safeAqi <= 100 && safeUv <= 7 ? '#10b981' : safeAqi <= 150 ? '#f59e0b' : '#ef4444'
     },
     kidsAndSeniors: {
-      status: safeAqi <= 50 ? 'Aman' : safeAqi <= 100 ? 'Batasi' : 'Di Dalam Ruangan',
+      status: safeAqi <= 50 ? 'Aman' : safeAqi <= 100 ? 'Batasi' : 'Tetap di dalam',
       color: safeAqi <= 50 ? '#10b981' : safeAqi <= 100 ? '#f59e0b' : '#ef4444'
     },
     ventilation: {
@@ -105,8 +105,8 @@ export function calculateEcoHealthScore(aqi, temp, humidity, uvIndex, pm25) {
   // PM2.5 tidak masuk bobot skor, hanya untuk ekuivalensi rokok pasif.
   const components = [
     { key: 'aqi', label: 'Kualitas udara (US AQI)', score: Math.round(aqiScore), weight: 0.5, detail: `US AQI ${Math.round(safeAqi)} (Open-Meteo/Copernicus, bukan ISPU)` },
-    { key: 'thermal', label: 'Kenyamanan suhu & kelembapan', score: Math.round(thermalScore), weight: 0.25, detail: `${safeTemp}°C, kelembapan ${safeHumidity}%` },
-    { key: 'uv', label: 'Radiasi UV', score: Math.round(uvScore), weight: 0.25, detail: `Indeks UV ${safeUv}` }
+    { key: 'thermal', label: 'Suhu & kelembapan', score: Math.round(thermalScore), weight: 0.25, detail: `${safeTemp}°C, kelembapan ${safeHumidity}%` },
+    { key: 'uv', label: 'Sinar UV', score: Math.round(uvScore), weight: 0.25, detail: `UV ${safeUv}` }
   ];
   const worstComponent = [...components].sort((a, b) => a.score - b.score)[0];
 

@@ -44,7 +44,7 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Pemantauan Gunung Api Indonesia"
+        aria-label="Gunung api Indonesia"
         tabIndex={-1}
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
@@ -82,10 +82,10 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
             </div>
             <div>
               <h3 style={{ fontSize: '1.15rem', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
-                Pemantauan Gunung Api Indonesia
+                Gunung Api Indonesia
               </h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, fontWeight: '600' }}>
-                Status Aktivitas Vulkanik Resmi PVMBG / MAGMA ESDM
+                Status resmi PVMBG / MAGMA ESDM
               </p>
             </div>
           </div>
@@ -153,7 +153,7 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             {filteredVolcanoes.length === 0 ? (
               <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                Tidak ada gunung api yang sesuai dengan pencarian.
+                Tidak ada gunung api yang cocok.
               </div>
             ) : (
               filteredVolcanoes.map((v) => (
@@ -215,7 +215,7 @@ export function VolcanoListModal({ isOpen, onClose, userLocation, onSelectVolcan
 
         {/* Footer */}
         <div style={{ padding: '0.75rem 1.25rem', borderTop: 'var(--border-thick)', backgroundColor: 'var(--bg-muted)', fontSize: '0.725rem', color: 'var(--text-muted)', textAlign: 'center', fontWeight: '600' }}>
-          Data diperbarui berdasarkan pengamatan seismik & visual PVMBG Badan Geologi ESDM
+          Sumber: pengamatan PVMBG, Badan Geologi ESDM
         </div>
       </div>
     </div>

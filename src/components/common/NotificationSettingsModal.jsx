@@ -23,7 +23,7 @@ const TYPE_LABELS = Object.fromEntries(NOTIFICATION_TYPES.map((t) => [t.key, t.l
 
 const DELIVERY_KIND_LABELS = {
   ...TYPE_LABELS,
-  'uji-mandiri': 'Uji alarm mandiri',
+  'uji-mandiri': 'Uji alarm',
   'uji-admin': 'Uji alarm admin',
   simulasi: 'Simulasi admin'
 };
@@ -165,15 +165,15 @@ export function NotificationSettingsModal({
     const result = addFavoriteLocation(favorites, location);
     if (result.added) {
       onFavoritesChange?.(result.locations);
-      setFavoriteMessage(`${location?.name || 'Lokasi saat ini'} ditambahkan ke favorit.`);
+      setFavoriteMessage(`${location?.name || 'Lokasi saat ini'} masuk favorit.`);
     } else if (result.reason === 'duplicate') {
-      setFavoriteMessage('Lokasi saat ini sudah ada di favorit.');
+      setFavoriteMessage('Lokasi ini sudah favorit.');
     } else if (result.reason === 'full') {
-      setFavoriteMessage(`Favorit sudah penuh (maks ${MAX_FAVORITE_LOCATIONS} lokasi). Hapus salah satu dulu.`);
+      setFavoriteMessage(`Favorit penuh (maks ${MAX_FAVORITE_LOCATIONS}). Hapus satu dulu.`);
     } else if (location && !isInIndonesia(location.lat, location.lon)) {
-      setFavoriteMessage('Lokasi saat ini di luar wilayah Indonesia, jadi tidak bisa dijadikan favorit notifikasi GeoSiaga.');
+      setFavoriteMessage('Lokasi ini di luar Indonesia, jadi tidak bisa jadi favorit notifikasi.');
     } else {
-      setFavoriteMessage('Lokasi saat ini belum bisa ditambahkan. Pilih kota terlebih dahulu.');
+      setFavoriteMessage('Belum bisa ditambahkan. Pilih kota dulu.');
     }
   };
 
@@ -190,12 +190,12 @@ export function NotificationSettingsModal({
     const result = onUseGpsForNotifications?.();
     if (result?.ok) {
       setGpsMessage(
-        `Lokasi GPS (${gpsLocation?.name || 'titik Anda'}) sekarang menjadi lokasi notifikasi. Koordinatnya dikirim ke server GeoSiaga saat pendaftaran notifikasi diperbarui.`
+        `GPS (${gpsLocation?.name || 'titik Anda'}) kini jadi lokasi notifikasi. Titiknya dikirim ke server GeoSiaga.`
       );
     } else if (result?.reason === 'outside-indonesia') {
-      setGpsMessage('Lokasi GPS di luar wilayah Indonesia, jadi ditolak untuk notifikasi GeoSiaga.');
+      setGpsMessage('GPS di luar Indonesia, jadi tidak bisa untuk notifikasi.');
     } else {
-      setGpsMessage('Belum ada lokasi GPS tersimpan. Aktifkan GPS lewat tombol kompas di header terlebih dahulu.');
+      setGpsMessage('Belum ada GPS tersimpan. Aktifkan lewat tombol kompas di atas dulu.');
     }
   };
 
@@ -203,8 +203,8 @@ export function NotificationSettingsModal({
     const result = onClearGps?.();
     setGpsMessage(
       result?.wasNotificationCity
-        ? 'GPS terhapus dari perangkat ini. Pendaftaran lokasi notifikasi di server tidak berubah oleh penghapusan lokal ini; pilih kota lain bila ingin menggantinya.'
-        : 'Lokasi GPS tersimpan terhapus dari perangkat ini.'
+        ? 'GPS terhapus dari HP ini. Lokasi notifikasi di server tidak berubah; pilih kota lain bila ingin menggantinya.'
+        : 'GPS tersimpan terhapus dari HP ini.'
     );
   };
 
@@ -223,12 +223,12 @@ export function NotificationSettingsModal({
           result?.message ||
           (result?.ok
             ? 'Pengaturan tersimpan.'
-            : 'Pengaturan tersimpan di perangkat ini, tetapi belum berhasil diterapkan ke server.')
+            : 'Tersimpan di HP ini, tapi belum terkirim ke server.')
       });
     } catch {
       setSaveState({
         status: 'error',
-        message: 'Gagal menerapkan pengaturan. Periksa koneksi lalu coba lagi.'
+        message: 'Gagal menyimpan ke server. Periksa internet, lalu coba lagi.'
       });
     }
   };
@@ -238,16 +238,16 @@ export function NotificationSettingsModal({
     if (selfTestState.status !== 'confirm') {
       setSelfTestState({
         status: 'confirm',
-        message: 'Uji ini mengirim satu notifikasi berlabel UJI ke perangkat ini saja dan alarm akan berbunyi. Lanjutkan?'
+        message: 'Satu notifikasi berlabel UJI dikirim ke HP ini dan alarm berbunyi. Lanjut?'
       });
       return;
     }
-    setSelfTestState({ status: 'sending', message: 'Mengirim uji alarm ke perangkat ini…' });
+    setSelfTestState({ status: 'sending', message: 'Mengirim uji alarm…' });
     const result = await requestSelfTestAlarm();
     if (result.ok) {
       setSelfTestState({
         status: 'done',
-        message: 'Uji alarm terkirim ke perangkat ini. Bila tidak berbunyi, periksa izin notifikasi dan mode jangan ganggu.'
+        message: 'Uji alarm terkirim. Bila tidak berbunyi, periksa izin notifikasi dan mode jangan ganggu.'
       });
       loadHealth();
     } else if (result.reason === 'rate-limited') {
@@ -259,19 +259,19 @@ export function NotificationSettingsModal({
     } else if (result.reason === 'not-registered' || result.reason === 'no-subscription') {
       setSelfTestState({
         status: 'error',
-        message: 'Perangkat ini belum terdaftar di server. Daftar ulang notifikasi di bawah, lalu coba lagi.'
+        message: 'HP ini belum terdaftar. Daftar ulang di bawah, lalu coba lagi.'
       });
       loadHealth();
     } else {
       setSelfTestState({
         status: 'error',
-        message: result.message || 'Uji alarm gagal dikirim. Periksa koneksi lalu coba lagi.'
+        message: result.message || 'Uji alarm gagal terkirim. Periksa internet, lalu coba lagi.'
       });
     }
   };
 
   const handleReregister = async () => {
-    setReregisterState({ status: 'saving', message: 'Mendaftarkan ulang perangkat ini…' });
+    setReregisterState({ status: 'saving', message: 'Mendaftarkan ulang HP ini…' });
     try {
       const result = onReregister
         ? await onReregister()
@@ -279,20 +279,20 @@ export function NotificationSettingsModal({
       if (result?.ok) {
         setReregisterState({
           status: 'done',
-          message: result.message || 'Perangkat ini terdaftar ulang. Peringatan berikutnya memakai pendaftaran terbaru.'
+          message: result.message || 'HP ini terdaftar ulang. Peringatan berikutnya memakai data terbaru.'
         });
         loadHealth();
         loadHistory();
       } else {
         setReregisterState({
           status: 'error',
-          message: result?.message || 'Daftar ulang belum berhasil. Periksa koneksi dan izin notifikasi, lalu coba lagi.'
+          message: result?.message || 'Daftar ulang gagal. Periksa internet dan izin notifikasi, lalu coba lagi.'
         });
       }
     } catch {
       setReregisterState({
         status: 'error',
-        message: 'Daftar ulang gagal. Periksa koneksi lalu coba lagi.'
+        message: 'Daftar ulang gagal. Periksa internet, lalu coba lagi.'
       });
     }
   };
@@ -374,8 +374,8 @@ export function NotificationSettingsModal({
               </h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0', fontWeight: '500', lineHeight: 1.3 }}>
                 {notificationsEnabled
-                  ? 'Notifikasi perangkat ini aktif.'
-                  : 'Notifikasi belum aktif — pengaturan tetap bisa disimpan di perangkat ini.'}
+                  ? 'Notifikasi HP ini aktif.'
+                  : 'Notifikasi belum aktif. Pengaturan tetap bisa disimpan di HP ini.'}
               </p>
             </div>
           </div>
@@ -399,11 +399,11 @@ export function NotificationSettingsModal({
             <BellRing size={15} color="var(--color-secondary)" /> Jenis peringatan
           </h4>
           <p style={hintStyle}>
-            Peringatan dikirim untuk lokasi notifikasi
-            {notificationCity?.name ? ` (${notificationCity.name})` : location?.name ? ` (${location.name})` : ''} dan lokasi favorit Anda.
-            Jenis yang dimatikan tidak akan dikirim ke perangkat ini.
+            Peringatan untuk lokasi notifikasi
+            {notificationCity?.name ? ` (${notificationCity.name})` : location?.name ? ` (${location.name})` : ''} dan favorit Anda.
+            Jenis yang dimatikan tidak dikirim ke HP ini.
             {location?.isGps && !gpsIsNotificationCity
-              ? ' Lokasi GPS yang sedang ditampilkan hanya tersimpan di perangkat ini dan tidak dikirim ke server notifikasi, kecuali Anda menjadikannya lokasi notifikasi atau favorit di bawah.'
+              ? ' GPS yang tampil hanya tersimpan di HP ini, tidak dikirim ke server, kecuali Anda menjadikannya lokasi notifikasi/favorit di bawah.'
               : ''}
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '1.1rem' }}>
@@ -511,27 +511,27 @@ export function NotificationSettingsModal({
               </label>
             </div>
             <p style={{ ...hintStyle, margin: '0.6rem 0 0 0' }}>
-              Selama jam tenang, notifikasi non-darurat ditahan. Peringatan darurat
-              tsunami dan gempa tetap menembus jam tenang. Namun jenis yang Anda
-              matikan di atas tetap tidak dikirim — termasuk gempa atau tsunami
-              bila Anda mematikannya.
+              Saat jam tenang, notifikasi biasa ditahan. Peringatan darurat
+              tsunami dan gempa tetap masuk. Tapi jenis yang Anda
+              matikan tetap tidak dikirim, termasuk gempa/tsunami
+              bila dimatikan.
             </p>
           </div>
 
-          {/* Lokasi GPS presisi (opt-in, lokal) */}
+          {/* Lokasi GPS (opt-in, lokal) */}
           <h4 style={sectionTitleStyle}>
-            <Compass size={15} color="var(--color-secondary)" /> Lokasi GPS presisi
+            <Compass size={15} color="var(--color-secondary)" /> Lokasi GPS
           </h4>
           {gpsLocation ? (
             <>
               <p style={hintStyle}>
-                Tersimpan lokal di perangkat ini: {gpsLocation.detail || gpsLocation.name}
+                Tersimpan di HP ini: {gpsLocation.detail || gpsLocation.name}
                 {gpsPositionSummary(gpsLocation) ? ` (${gpsPositionSummary(gpsLocation)})` : ''}.
                 {gpsIsNotificationCity
-                  ? ' Titik ini adalah lokasi notifikasi Anda karena Anda menjadikannya demikian.'
+                  ? ' Titik ini lokasi notifikasi Anda.'
                   : ' Titik ini belum dikirim ke server notifikasi.'}
                 {gpsOutsideIndonesia
-                  ? ' Titik ini di luar wilayah Indonesia, jadi tidak bisa dijadikan lokasi notifikasi/favorit.'
+                  ? ' Titik ini di luar Indonesia, jadi tidak bisa jadi lokasi notifikasi/favorit.'
                   : ''}
               </p>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
@@ -558,8 +558,8 @@ export function NotificationSettingsModal({
             </>
           ) : (
             <p style={hintStyle}>
-              Belum ada GPS tersimpan. Aktifkan lewat tombol kompas di header; koordinatnya
-              tersimpan lokal dan tidak otomatis dikirim ke server notifikasi.
+              Belum ada GPS tersimpan. Aktifkan lewat tombol kompas di atas. Titiknya
+              hanya tersimpan di HP ini, tidak otomatis dikirim ke server.
             </p>
           )}
           {gpsMessage ? (
@@ -571,11 +571,11 @@ export function NotificationSettingsModal({
             <Star size={15} color="var(--color-accent)" /> Lokasi favorit ({favorites.length}/{MAX_FAVORITE_LOCATIONS})
           </h4>
           <p style={hintStyle}>
-            Selain lokasi notifikasi, peringatan juga dikirim untuk lokasi favorit —
-            misalnya rumah keluarga. Klik nama lokasi untuk membuka wilayah itu.
-            Favorit tersimpan otomatis di perangkat ini dan dikirim ke server
-            notifikasi; menambahkan lokasi GPS saat ini ke favorit berarti
-            koordinat GPS itu ikut terkirim.
+            Peringatan juga dikirim untuk lokasi favorit,
+            misalnya rumah keluarga. Ketuk nama untuk membukanya.
+            Favorit tersimpan di HP ini dan dikirim ke server
+            notifikasi. Menambah GPS ke favorit berarti
+            titik GPS ikut terkirim.
           </p>
           {favorites.length > 0 ? (
             <ul style={{ listStyle: 'none', margin: '0 0 0.6rem 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -648,7 +648,7 @@ export function NotificationSettingsModal({
             <Plus size={15} strokeWidth={2.5} />
             <span>
               {currentIsFavorite
-                ? 'Lokasi saat ini sudah jadi favorit'
+                ? 'Lokasi ini sudah favorit'
                 : favoritesFull
                   ? `Favorit penuh (maks ${MAX_FAVORITE_LOCATIONS})`
                   : `Tambah lokasi saat ini${location?.name ? ` (${location.name})` : ''}`}
@@ -662,20 +662,20 @@ export function NotificationSettingsModal({
 
           {/* Kesehatan langganan + uji alarm mandiri */}
           <h4 style={{ ...sectionTitleStyle, marginTop: '1.1rem' }}>
-            <HeartPulse size={15} color="var(--color-secondary)" /> Kesehatan langganan perangkat ini
+            <HeartPulse size={15} color="var(--color-secondary)" /> Pendaftaran HP ini
           </h4>
           {healthState.status === 'loading' || healthState.status === 'idle' ? (
-            <p style={hintStyle}>Memeriksa pendaftaran perangkat ini di server…</p>
+            <p style={hintStyle}>Memeriksa pendaftaran HP ini…</p>
           ) : healthState.status === 'no-subscription' ? (
             <p style={hintStyle}>
-              Perangkat ini belum punya langganan push. Aktifkan notifikasi lewat
-              tombol lonceng agar peringatan bisa terkirim.
+              HP ini belum terdaftar menerima peringatan. Aktifkan notifikasi lewat
+              tombol lonceng agar peringatan bisa masuk.
             </p>
           ) : healthState.status === 'error' ? (
             <div>
               <p style={hintStyle}>
-                Kesehatan langganan gagal dimuat. Ini tidak membuktikan langganan
-                rusak — periksa koneksi lalu coba lagi.
+                Status pendaftaran gagal dimuat. Ini bukan bukti pendaftaran
+                rusak. Periksa internet, lalu coba lagi.
               </p>
               <button
                 type="button"
@@ -699,18 +699,18 @@ export function NotificationSettingsModal({
               <p style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-main)', margin: 0, lineHeight: 1.45 }}>
                 {healthState.health.registered
                   ? `Terdaftar di server${healthState.health.cityName ? ` untuk ${healthState.health.cityName}` : ''}${healthState.health.locationsCount ? ` (${healthState.health.locationsCount} lokasi)` : ''}.`
-                  : 'Tidak terdaftar di server — peringatan push tidak akan sampai ke perangkat ini.'}
+                  : 'Tidak terdaftar di server. Peringatan tidak akan masuk ke HP ini.'}
               </p>
               <p style={{ ...hintStyle, margin: '0.35rem 0 0 0' }}>
                 {healthState.health.lastDeliveredAt
-                  ? `Pengiriman berhasil terakhir tercatat ${formatHistoryTime(healthState.health.lastDeliveredAt)}${healthState.health.lastDeliveryKind ? ` (${DELIVERY_KIND_LABELS[healthState.health.lastDeliveryKind] || healthState.health.lastDeliveryKind})` : ''}.`
-                  : 'Belum ada pengiriman berhasil yang tercatat untuk perangkat ini. Pencatatan ini baru dimulai, jadi kosong tidak otomatis berarti langganan rusak — gunakan uji alarm di bawah untuk membuktikannya.'}
+                  ? `Terakhir berhasil terkirim ${formatHistoryTime(healthState.health.lastDeliveredAt)}${healthState.health.lastDeliveryKind ? ` (${DELIVERY_KIND_LABELS[healthState.health.lastDeliveryKind] || healthState.health.lastDeliveryKind})` : ''}.`
+                  : 'Belum ada pengiriman tercatat untuk HP ini. Catatan ini baru dimulai, jadi kosong bukan berarti rusak. Pakai uji alarm di bawah untuk memastikan.'}
               </p>
               {healthState.endpointChanged ? (
                 <p style={{ ...hintStyle, margin: '0.35rem 0 0 0', color: 'var(--color-danger)', fontWeight: '700' }}>
-                  Alamat langganan (endpoint) perangkat ini berubah sejak pendaftaran
-                  terakhir, misalnya karena browser merotasinya. Daftar ulang agar
-                  server memakai alamat terbaru.
+                  Alamat pendaftaran HP ini berubah sejak terakhir
+                  daftar, misalnya diganti browser. Daftar ulang agar
+                  server memakai alamat baru.
                 </p>
               ) : null}
             </div>
@@ -742,14 +742,14 @@ export function NotificationSettingsModal({
                 style={{ minHeight: '38px', padding: '0.45rem 0.85rem', fontWeight: '800', fontSize: '0.8rem' }}
               >
                 <RefreshCw size={15} strokeWidth={2.5} />
-                <span>{reregisterState.status === 'saving' ? 'Mendaftarkan ulang…' : 'Daftar ulang perangkat ini'}</span>
+                <span>{reregisterState.status === 'saving' ? 'Mendaftarkan ulang…' : 'Daftar ulang HP ini'}</span>
               </button>
             ) : null}
           </div>
           {!canSelfTest && healthState.status === 'ok' ? (
             <p style={{ ...hintStyle, margin: '0.5rem 0 0 0' }}>
-              Uji alarm hanya bisa dikirim ke perangkat yang sudah terdaftar, dan
-              hanya ke perangkat ini sendiri (maks 3 kali per jam).
+              Uji alarm hanya untuk HP yang sudah terdaftar, dan
+              hanya ke HP ini (maks 3 kali/jam).
             </p>
           ) : null}
           {selfTestState.message ? (
@@ -781,18 +781,18 @@ export function NotificationSettingsModal({
 
           {/* Riwayat peringatan */}
           <h4 style={{ ...sectionTitleStyle, marginTop: '1.1rem' }}>
-            <History size={15} color="var(--color-primary)" /> Riwayat peringatan perangkat ini
+            <History size={15} color="var(--color-primary)" /> Riwayat peringatan HP ini
           </h4>
           {historyState.status === 'loading' || historyState.status === 'idle' ? (
             <p style={hintStyle}>Memuat riwayat…</p>
           ) : historyState.status === 'no-subscription' ? (
             <p style={hintStyle}>
-              Riwayat belum tersedia karena perangkat ini belum terdaftar menerima
-              push. Aktifkan notifikasi terlebih dahulu.
+              Riwayat belum ada karena HP ini belum terdaftar menerima
+              peringatan. Aktifkan notifikasi dulu.
             </p>
           ) : historyState.status === 'error' ? (
             <div>
-              <p style={hintStyle}>Riwayat gagal dimuat. Periksa koneksi lalu coba lagi.</p>
+              <p style={hintStyle}>Riwayat gagal dimuat. Periksa internet, lalu coba lagi.</p>
               <button
                 type="button"
                 onClick={loadHistory}
@@ -803,7 +803,7 @@ export function NotificationSettingsModal({
               </button>
             </div>
           ) : historyState.status === 'empty' ? (
-            <p style={hintStyle}>Belum ada peringatan yang dikirim ke perangkat ini.</p>
+            <p style={hintStyle}>Belum ada peringatan ke HP ini.</p>
           ) : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               {historyState.items.map((item, index) => {
@@ -871,8 +871,8 @@ export function NotificationSettingsModal({
             </p>
           ) : !notificationsEnabled ? (
             <p style={{ ...hintStyle, margin: '0 0 0.6rem 0' }}>
-              Simpan akan menyimpan pengaturan di perangkat ini. Agar peringatan
-              benar-benar terkirim, aktifkan notifikasi lewat tombol lonceng.
+              Pengaturan tersimpan di HP ini. Agar peringatan
+              benar-benar masuk, aktifkan notifikasi lewat tombol lonceng.
             </p>
           ) : null}
           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -892,7 +892,7 @@ export function NotificationSettingsModal({
               style={{ minHeight: '40px', padding: '0.5rem 1rem', fontWeight: '800' }}
             >
               <Check size={16} strokeWidth={2.5} />
-              <span>{saveState.status === 'saving' ? 'Menyimpan…' : 'Simpan & Terapkan'}</span>
+              <span>{saveState.status === 'saving' ? 'Menyimpan…' : 'Simpan'}</span>
             </button>
           </div>
         </div>

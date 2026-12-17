@@ -30,7 +30,7 @@ export async function fetchBmkgWeather(lat, lon, forceRefresh = false) {
     });
     const data = await res.json().catch(() => null);
     if (!data || typeof data !== 'object') {
-      return { available: false, source: BMKG_WEATHER_SOURCE, error: 'Respons BMKG tidak bisa dibaca.' };
+      return { available: false, source: BMKG_WEATHER_SOURCE, error: 'Data BMKG tidak bisa dibaca.' };
     }
     // Cache hanya hasil tersedia; kegagalan boleh dicoba lagi lebih cepat.
     if (data.available) apiCache.set(cacheKey, data, 30 * 60 * 1000);

@@ -157,7 +157,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
     setContactMessage(
       result.likelyMobile
         ? `Kontak "${result.contact.name}" tersimpan di perangkat ini.`
-        : `Kontak "${result.contact.name}" tersimpan. Catatan: nomor ini tampak bukan nomor seluler, jadi mungkin tidak terdaftar di WhatsApp — GeoSiaga tidak bisa memeriksanya.`
+        : `Kontak "${result.contact.name}" tersimpan. Nomor ini tampaknya bukan nomor HP, jadi mungkin tidak ada di WhatsApp. GeoSiaga tidak bisa memeriksanya.`
     );
   };
 
@@ -203,7 +203,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
       setFacilityState((prev) => ({
         status: prev.entry ? 'ready' : 'error',
         entry: prev.entry,
-        error: error?.message || 'Pencarian fasilitas gagal. Coba lagi nanti.'
+        error: error?.message || 'Fasilitas gagal dicari. Coba lagi nanti.'
       }));
     }
   };
@@ -220,7 +220,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Kesiapsiagaan keluarga"
+        aria-label="Siaga keluarga"
         tabIndex={-1}
         className="modal-content animate-scale-up"
         onClick={(e) => e.stopPropagation()}
@@ -266,7 +266,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
             </div>
             <div style={{ minWidth: 0 }}>
               <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0, color: 'var(--text-main)', lineHeight: 1.25 }}>
-                Kesiapsiagaan Keluarga
+                Siaga Keluarga
               </h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0', fontWeight: '500', lineHeight: 1.3 }}>
                 Tas siaga, kontak keluarga, dan fasilitas terdekat
@@ -275,7 +275,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
           </div>
           <button
             onClick={onClose}
-            aria-label="Tutup kesiapsiagaan keluarga"
+            aria-label="Tutup siaga keluarga"
             className="flat-btn-secondary"
             style={{ minHeight: '44px', minWidth: '44px', padding: '4px', flexShrink: 0 }}
           >
@@ -336,9 +336,8 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                 <span style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
                   <ShieldCheck size={16} color="var(--color-secondary)" strokeWidth={2.5} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
-                    Checklist ini tersimpan hanya di perangkat ini dan tetap bisa dibuka saat
-                    offline. Daftar bawaan adalah saran umum — sesuaikan dengan kebutuhan
-                    keluarga Anda, dan periksa isi tas secara berkala.
+                    Daftar ini hanya tersimpan di HP ini dan bisa dibuka tanpa internet.
+                    Isinya saran umum: sesuaikan dengan keluarga Anda dan periksa berkala.
                   </span>
                 </span>
               </div>
@@ -353,7 +352,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                       type="button"
                       className="flat-btn-secondary"
                       style={{ minHeight: '38px', padding: '0.4rem 0.7rem', fontSize: '0.775rem', fontWeight: '800' }}
-                      onClick={() => updateItems(resetGoBagChecks(items), 'Semua centang dilepas. Item tetap ada di checklist.')}
+                      onClick={() => updateItems(resetGoBagChecks(items), 'Semua centang dilepas. Barang tetap di daftar.')}
                     >
                       <RotateCcw size={14} strokeWidth={2.5} /> Reset centang
                     </button>
@@ -361,7 +360,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                       type="button"
                       className="flat-btn-secondary"
                       style={{ minHeight: '38px', padding: '0.4rem 0.7rem', fontSize: '0.775rem', fontWeight: '800' }}
-                      onClick={() => updateItems(mergeDefaultGoBagItems(items), 'Item bawaan yang hilang dipulihkan; item buatan Anda tidak dihapus.')}
+                      onClick={() => updateItems(mergeDefaultGoBagItems(items), 'Barang bawaan yang hilang dikembalikan. Barang tambahan Anda tetap ada.')}
                     >
                       Pulihkan bawaan
                     </button>
@@ -395,8 +394,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
 
               {items.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-                  Checklist kosong karena semua item dihapus. Tambahkan item sendiri di bawah,
-                  atau tekan &quot;Pulihkan bawaan&quot; untuk mengembalikan daftar saran.
+                  Daftar kosong. Tambah barang di bawah, atau tekan &quot;Pulihkan bawaan&quot;.
                 </p>
               ) : (
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
@@ -458,8 +456,8 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                   type="text"
                   value={newItemLabel}
                   onChange={(e) => setNewItemLabel(e.target.value)}
-                  placeholder="Tambah item sendiri, mis. Susu formula"
-                  aria-label="Nama item tas siaga baru"
+                  placeholder="Tambah barang, mis. susu formula"
+                  aria-label="Nama barang tas siaga baru"
                   style={inputStyle}
                 />
                 <button type="submit" className="flat-btn-primary" style={{ minHeight: '44px', padding: '0.55rem 0.95rem', fontSize: '0.85rem', fontWeight: '800' }}>
@@ -485,16 +483,15 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                 <span style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
                   <ShieldCheck size={16} color="var(--color-secondary)" strokeWidth={2.5} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
-                    Nama dan nomor kontak hanya tersimpan di perangkat ini, tidak dikirim ke
-                    server GeoSiaga. Tombol WhatsApp hanya membuka WhatsApp dengan teks yang
-                    sudah terisi — tidak ada pesan terkirim otomatis; Anda meninjau dan menekan
-                    kirim sendiri.
+                    Nama dan nomor hanya tersimpan di HP ini, tidak dikirim ke server
+                    GeoSiaga. Tombol WhatsApp hanya membuka WhatsApp dengan teks siap kirim.
+                    Tidak ada pesan terkirim sendiri: Anda yang memeriksa dan menekan kirim.
                   </span>
                 </span>
               </div>
 
               <div style={noteBoxStyle}>
-                <strong style={{ display: 'block', marginBottom: '0.4rem' }}>Teks yang akan terisi di WhatsApp:</strong>
+                <strong style={{ display: 'block', marginBottom: '0.4rem' }}>Teks siap kirim di WhatsApp:</strong>
                 <pre
                   style={{
                     margin: 0,
@@ -512,17 +509,15 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                   <span style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', marginTop: '0.55rem', color: 'var(--color-accent)', fontWeight: '700' }}>
                     <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
                     <span>
-                      GPS tersimpan sudah berumur sekitar {Math.round(gpsAge / 60)} jam. Bila Anda
-                      sudah berpindah, perbarui lokasi GPS dulu lewat tombol GPS di header agar
-                      titik yang dibagikan tidak menyesatkan.
+                      GPS tersimpan sudah {Math.round(gpsAge / 60)} jam lalu. Bila sudah pindah,
+                      perbarui GPS lewat tombol GPS di atas agar titik yang dibagikan tidak salah.
                     </span>
                   </span>
                 ) : null}
                 {!effectiveGps ? (
                   <span style={{ display: 'block', marginTop: '0.55rem', color: 'var(--text-muted)' }}>
-                    Belum ada GPS tersimpan, jadi yang dibagikan adalah kota terpilih (bukan titik
-                    persis). Aktifkan GPS lewat tombol GPS di header bila ingin membagikan titik
-                    koordinat.
+                    Belum ada GPS tersimpan. Yang dibagikan kota terpilih, bukan titik persis.
+                    Aktifkan GPS lewat tombol GPS di atas bila ingin membagikan titik Anda.
                   </span>
                 ) : null}
               </div>
@@ -572,10 +567,9 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
 
               {contacts.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-                  Belum ada kontak keluarga tersimpan. Simpan kontak terdekat agar saat darurat
-                  Anda bisa membagikan lokasi ke mereka dalam sekali ketuk. GeoSiaga hanya
-                  memeriksa bentuk nomornya masuk akal; pastikan nomor itu benar-benar terdaftar
-                  di WhatsApp.
+                  Belum ada kontak tersimpan. Simpan keluarga terdekat agar saat darurat lokasi
+                  bisa dibagikan sekali ketuk. GeoSiaga hanya memeriksa bentuk nomornya;
+                  pastikan nomor itu memang terdaftar di WhatsApp.
                 </p>
               ) : (
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
@@ -633,18 +627,15 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                 <span style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
                   <ShieldCheck size={16} color="var(--color-secondary)" strokeWidth={2.5} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
-                    Rumah sakit, pemadam kebakaran, dan polisi dalam radius{' '}
+                    Rumah sakit, damkar, dan polisi dalam radius{' '}
                     {FACILITIES_RADIUS_M / 1000} km dari lokasi tampilan Anda (
                     {location?.name || 'lokasi terpilih'}
                     {location?.isGps ? ', titik GPS' : ', kota terpilih'}), dari data
-                    OpenStreetMap. Titik kumpul evakuasi/pos tanggap bencana hanya ditampilkan
-                    bila memang terpetakan di OpenStreetMap.
+                    OpenStreetMap. Titik kumpul evakuasi hanya tampil bila sudah ada di peta itu.
                     <span style={{ display: 'block', marginTop: '0.4rem' }}>
-                      Privasi: pencarian hanya berjalan saat Anda menekan tombol. Koordinat
-                      lokasi tampilan yang dibulatkan ke 3 angka desimal (±100 m) dikirim ke
-                      server GeoSiaga lalu diteruskan ke Overpass/OpenStreetMap; koordinat
-                      presisi penuh tidak dikirim. Hasil disimpan sebagai cache di perangkat
-                      ini.
+                      Privasi: pencarian hanya jalan saat Anda menekan tombol. Koordinat dibulatkan
+                      (±100 m), dikirim ke server GeoSiaga lalu ke OpenStreetMap. Titik persis
+                      Anda tidak dikirim. Hasilnya tersimpan di HP ini.
                     </span>
                   </span>
                 </span>
@@ -652,8 +643,8 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
 
               {!locationInIndonesia ? (
                 <p role="alert" style={{ margin: 0, fontSize: '0.85rem', fontWeight: '700', color: 'var(--color-danger)', lineHeight: 1.55 }}>
-                  Lokasi tampilan Anda berada di luar wilayah Indonesia, jadi fasilitas terdekat
-                  tidak dicari. Pilih kota di Indonesia atau perbarui GPS Anda.
+                  Lokasi Anda di luar Indonesia, jadi fasilitas tidak dicari. Pilih kota di
+                  Indonesia atau perbarui GPS.
                 </p>
               ) : (
                 <button
@@ -682,15 +673,15 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                 <p role="alert" style={{ margin: 0, fontSize: '0.85rem', fontWeight: '700', color: 'var(--color-danger)', lineHeight: 1.55 }}>
                   {facilityState.error}
                   {facilityState.entry
-                    ? ' Hasil tersimpan sebelumnya tetap ditampilkan di bawah dengan waktu ambilnya.'
+                    ? ' Hasil lama tetap tampil di bawah, lengkap dengan waktu ambilnya.'
                     : ''}
                 </p>
               ) : null}
 
               {facilityState.status === 'idle' && locationInIndonesia ? (
                 <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-                  Belum ada hasil tersimpan untuk lokasi ini. Tekan tombol di atas untuk mencari.
-                  Dalam keadaan darurat, hubungi <strong>112</strong> — jangan menunggu daftar ini.
+                  Belum ada hasil untuk lokasi ini. Tekan tombol di atas untuk mencari.
+                  Saat darurat, hubungi <strong>112</strong> — jangan menunggu daftar ini.
                 </p>
               ) : null}
 
@@ -699,20 +690,18 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
                   <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-muted)', lineHeight: 1.55 }}>
                     Sumber: {facilityState.entry.source || 'OpenStreetMap (via Overpass API)'} • Data{' '}
                     {formatDateTime(facilityState.entry.fetchedAt)}
-                    {facilityState.entry.fromCache ? ' • dari cache perangkat ini' : ''}
+                    {facilityState.entry.fromCache ? ' • data tersimpan di HP ini' : ''}
                     {facilityState.entry.stale || facilityState.entry.fresh === false
-                      ? ' • data tersimpan, mungkin sudah berubah — perbarui pencarian bila ada koneksi'
+                      ? ' • data lama, mungkin sudah berubah. Cari ulang bila ada internet'
                       : ''}
-                    . Jarak adalah perkiraan garis lurus dari titik lokasi tampilan yang
-                    dibulatkan, bukan jarak jalan.
+                    . Jaraknya perkiraan garis lurus, bukan jarak lewat jalan.
                   </p>
 
                   {facilityState.entry.facilities.length === 0 ? (
                     <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-main)', lineHeight: 1.55 }}>
-                      Tidak ada rumah sakit, pemadam kebakaran, atau kantor polisi yang terpetakan
-                      di OpenStreetMap dalam radius {FACILITIES_RADIUS_M / 1000} km dari titik
-                      ini. Ini bukan berarti fasilitas itu tidak ada sungguhan — data
-                      OpenStreetMap bisa belum lengkap di daerah Anda. Dalam keadaan darurat
+                      Tidak ada rumah sakit, damkar, atau polisi di peta OpenStreetMap dalam radius {FACILITIES_RADIUS_M / 1000} km dari titik
+                      ini. Bukan berarti tempat itu tidak ada: peta OpenStreetMap bisa belum lengkap
+                      di daerah Anda. Saat darurat
                       hubungi <strong>112</strong>.
                     </p>
                   ) : (
@@ -804,7 +793,7 @@ export function FamilyPreparednessModal({ isOpen, onClose, location, gpsLocation
 
                   <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-muted)', lineHeight: 1.55 }}>
                     {facilityState.entry.note || FACILITIES_COMPLETENESS_NOTE} Dalam keadaan
-                    darurat hubungi <strong>112</strong>; jangan hanya mengandalkan daftar ini.
+                    darurat hubungi <strong>112</strong>. Jangan hanya mengandalkan daftar ini.
                   </p>
                 </>
               ) : null}

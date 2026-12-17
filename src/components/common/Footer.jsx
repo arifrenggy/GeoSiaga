@@ -79,7 +79,7 @@ export function Footer({ onOpenWidget }) {
           rel="noopener noreferrer"
           style={{ color: 'var(--color-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: '700' }}
         >
-          <Globe size={15} strokeWidth={2.5} /> BMKG Open Data
+          <Globe size={15} strokeWidth={2.5} /> Data terbuka BMKG
         </a>
 
         <a
@@ -88,7 +88,7 @@ export function Footer({ onOpenWidget }) {
           rel="noopener noreferrer"
           style={{ color: '#d97706', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: '700' }}
         >
-          <Mountain size={15} strokeWidth={2.5} /> PVMBG Magma
+          <Mountain size={15} strokeWidth={2.5} /> MAGMA PVMBG (gunung api)
         </a>
 
         <a
@@ -97,7 +97,7 @@ export function Footer({ onOpenWidget }) {
           rel="noopener noreferrer"
           style={{ color: '#ef4444', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: '700' }}
         >
-          <Flame size={15} strokeWidth={2.5} /> NASA FIRMS
+          <Flame size={15} strokeWidth={2.5} /> NASA FIRMS (titik panas)
         </a>
       </div>
     </footer>

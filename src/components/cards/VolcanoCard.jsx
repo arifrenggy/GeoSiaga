@@ -112,7 +112,7 @@ export function VolcanoCard({ location, onOpenModal, onFocusVolcano }) {
             {isHighAlert
               ? t.volcanoAlertMsg
               : isStatusUnknown
-                ? 'Status live MAGMA ESDM belum termuat. Cek status resmi terkini di magma.esdm.go.id.'
+                ? 'Status resmi MAGMA belum termuat. Cek status terbaru di magma.esdm.go.id.'
                 : t.volcanoNormalMsg}
           </span>
         </div>

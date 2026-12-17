@@ -7,7 +7,7 @@ import { firmsSatelliteLabel } from '../../utils/firmsSatellite.js';
 
 const REGIONS = ['Semua', 'Sumatera', 'Kalimantan', 'Bali & Nusa Tenggara', 'Maluku & Papua'];
 const CONFIDENCE_FILTERS = [
-  { id: 'ALL', label: 'Semua Tingkat' },
+  { id: 'ALL', label: 'Semua' },
   { id: 'HIGH', label: 'Tinggi (>85%)' },
   { id: 'MODERATE', label: 'Sedang (70-85%)' }
 ];
@@ -50,7 +50,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Daftar Titik Panas dan Pantauan Karhutla"
+        aria-label="Daftar titik panas karhutla"
         tabIndex={-1}
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
@@ -87,10 +87,10 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
             </div>
             <div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
-                Daftar Titik Panas & Pantauan Karhutla
+                Titik Panas Karhutla
               </h3>
               <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-                Deteksi {days} hari terakhir — VIIRS SNPP, VIIRS NOAA-20, VIIRS NOAA-21 & MODIS Terra/Aqua (NASA FIRMS)
+                Satelit NASA FIRMS, {days} hari terakhir
               </span>
             </div>
           </div>
@@ -118,8 +118,8 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
             <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
             <input
               type="text"
-              aria-label="Cari titik panas berdasarkan kabupaten, provinsi, atau tipe lahan"
-              placeholder="Cari kabupaten, provinsi, atau tipe lahan (cth: Bengkalis, Gambut)..."
+              aria-label="Cari titik panas"
+              placeholder="Cari kabupaten/provinsi, mis. Bengkalis…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -183,13 +183,13 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
         <div style={{ flex: 1, overflowY: 'auto', padding: '1rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {unavailable ? (
             <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)' }}>
-              <p style={{ margin: 0, fontWeight: '700', fontSize: '0.9rem' }}>Data hotspot satelit real-time tidak tersedia</p>
-              <span style={{ fontSize: '0.75rem' }}>{error || 'Endpoint NASA FIRMS tidak dapat dihubungi saat ini.'}</span>
+              <p style={{ margin: 0, fontWeight: '700', fontSize: '0.9rem' }}>Data titik panas satelit belum tersedia</p>
+              <span style={{ fontSize: '0.75rem' }}>{error || 'Sumber NASA FIRMS tidak bisa dihubungi saat ini.'}</span>
             </div>
           ) : filteredHotspots.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)' }}>
-              <p style={{ margin: 0, fontWeight: '700', fontSize: '0.9rem' }}>Tidak ada titik panas yang cocok dengan filter</p>
-              <span style={{ fontSize: '0.75rem' }}>Coba ubah kata kunci atau pilih region 'Semua'.</span>
+              <p style={{ margin: 0, fontWeight: '700', fontSize: '0.9rem' }}>Tidak ada titik panas yang cocok</p>
+              <span style={{ fontSize: '0.75rem' }}>Ubah kata pencarian atau pilih 'Semua'.</span>
             </div>
           ) : (
             filteredHotspots.map((h) => {
@@ -227,7 +227,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
                     </div>
 
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', display: 'block', marginTop: '0.15rem' }}>
-                      Umur deteksi: {firmsDetectionText(h)}
+                      Terdeteksi: {firmsDetectionText(h)}
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.35rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
@@ -261,7 +261,7 @@ export function KarhutlaListModal({ isOpen, onClose, userLocation, onSelectHotsp
           fontSize: '0.725rem',
           color: 'var(--text-muted)'
         }}>
-          <span>Sumber: NASA FIRMS (VIIRS/MODIS), deteksi {days} hari terakhir</span>
+          <span>Sumber: NASA FIRMS (satelit VIIRS NOAA-20, VIIRS NOAA-21, MODIS Terra/Aqua), deteksi {days} hari terakhir</span>
           <button
             onClick={onClose}
             className="flat-btn-secondary"

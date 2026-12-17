@@ -14,7 +14,7 @@ export function AqiCard({ data, loading }) {
   // Data kosong tampil "belum tersedia", bukan AQI 0 "Baik".
   const aqi = Number.isFinite(current.aqi) ? current.aqi : null;
   const aqiInfo = aqi === null
-    ? { label: loading ? 'Memuat…' : 'Belum tersedia', color: '#64748b', advice: 'Data US AQI belum tersedia, jadi kualitas udara belum dapat dinilai.' }
+    ? { label: loading ? 'Memuat…' : 'Belum tersedia', color: '#64748b', advice: 'Data US AQI belum ada, jadi udara belum bisa dinilai.' }
     : getAqiInfo(aqi);
   const pollutant = (value) => (Number.isFinite(value) ? value : '--');
 
@@ -63,7 +63,7 @@ export function AqiCard({ data, loading }) {
             {aqiInfo.label}
           </strong>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-            US AQI (Open-Meteo, model Copernicus) — bukan ISPU
+            Angka US AQI dari Open-Meteo (model Copernicus), bukan ISPU Indonesia
           </span>
         </div>
       </div>
@@ -79,7 +79,7 @@ export function AqiCard({ data, loading }) {
             position: 'relative',
             border: '1px solid rgba(0, 0, 0, 0.1)'
           }}
-          title={aqi === null ? 'US AQI belum tersedia' : `Posisi US AQI: ${aqi} dari skala 500`}
+          title={aqi === null ? 'US AQI belum tersedia' : `US AQI ${aqi} dari skala 0–500. Makin besar, makin kotor udaranya.`}
         >
           {/* Vertical Needle / Pointer Indicator */}
           <div
@@ -111,8 +111,8 @@ export function AqiCard({ data, loading }) {
           <span>0 Baik</span>
           <span>100 Sedang</span>
           <span>150 Sensitif</span>
-          <span>200 Bahaya</span>
-          <span>500 Max</span>
+          <span>200 Tidak sehat</span>
+          <span>500 Berbahaya</span>
         </div>
       </div>
 
@@ -140,6 +140,10 @@ export function AqiCard({ data, loading }) {
           <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{pollutant(current.so2)}</div>
         </div>
       </div>
+
+      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.55rem 0 0 0', fontWeight: '600', lineHeight: 1.45 }}>
+        PM2.5/PM10: debu halus di udara (µg/m³), makin kecil makin baik. NO₂/SO₂: gas polusi.
+      </p>
 
       <DataSourceBadge data={data} source="Open-Meteo (US AQI, model Copernicus)" />
     </div>

@@ -119,7 +119,7 @@ export function tierForScore(score) {
 }
 
 function scoreText(score, tier) {
-  return `Skor ancaman GeoSiaga ${score}/100 (${tier === 'darurat' ? 'darurat' : 'waspada'}; darurat ≥55, waspada 35–54) — gabungan jarak, kekuatan, dan kesegaran data, bukan ukuran resmi.`;
+  return `Tingkat bahaya perkiraan GeoSiaga: ${score}/100 (${tier}). Dihitung dari jarak, kekuatan kejadian, dan umur data. Bukan ukuran resmi. Batasnya: waspada 35, darurat 55.`;
 }
 
 /** Selesaikan skor: batasi data basi, tentukan tingkat, buang skor rendah. */
@@ -137,7 +137,7 @@ function finalizeDanger(danger, { stale = false } = {}) {
     stale: Boolean(stale),
     scoreText: scoreText(score, tier),
     sourceLine: stale
-      ? `${danger.sourceLine} • data terakhir tersimpan (sumber sedang terganggu)`
+      ? `${danger.sourceLine} • data lama tersimpan, sumber bermasalah`
       : danger.sourceLine
   };
 }
@@ -166,18 +166,18 @@ function quakeEventId(quake) {
 function quakeGuidance(tsunami, potensi) {
   const lines = [
     'Jauhi bangunan retak, tiang, dan kaca. Lindungi kepala.',
-    'Periksa diri dan orang terdekat. Bila ada yang terluka parah, hubungi 112.'
+    'Cek diri dan orang terdekat. Ada yang luka parah? Hubungi 112.'
   ];
   if (tsunami) {
     lines.unshift(
-      'Ada potensi tsunami: bergerak ke tempat tinggi atau jauh dari pantai sekarang, jangan menunggu sirene.'
+      'Tsunami mungkin terjadi. Ke tempat tinggi atau jauh dari pantai sekarang. Jangan tunggu sirene.'
     );
   } else if (String(potensi || '').toLowerCase().includes('belum diketahui')) {
     lines.unshift(
-      'Potensi tsunami belum diketahui. Bila di dekat pantai dan guncangan kuat/lama, segera ke tempat tinggi.'
+      'Belum diketahui ada tsunami atau tidak. Di dekat pantai dan guncangan kuat atau lama? Ke tempat tinggi sekarang.'
     );
   }
-  lines.push('Ikuti arahan petugas dan informasi resmi BMKG/BPBD setempat.');
+  lines.push('Ikuti petugas dan info resmi BMKG/BPBD setempat.');
   return lines;
 }
 
@@ -234,8 +234,8 @@ export function evaluateEarthquakeDanger(quake, location, now = Date.now()) {
       score,
       title: tsunami ? 'Peringatan tsunami' : 'Peringatan gempa',
       headline: tsunami
-        ? `Potensi tsunami dari gempa M ${magnitudeText(quake.magnitude)} — ${cleanText(quake.wilayah, 160) || 'wilayah belum diketahui'}`
-        : `Gempa M ${magnitudeText(quake.magnitude)} — ${cleanText(quake.wilayah, 160) || 'wilayah belum diketahui'}`,
+        ? `Tsunami mungkin terjadi dari gempa M ${magnitudeText(quake.magnitude)} (M = kekuatan gempa) — ${cleanText(quake.wilayah, 160) || 'wilayah belum diketahui'}`
+        : `Gempa M ${magnitudeText(quake.magnitude)} (M = kekuatan gempa) — ${cleanText(quake.wilayah, 160) || 'wilayah belum diketahui'}`,
       detail: [
         quake.depth ? `Kedalaman ${cleanText(quake.depth, 30)}` : null,
         formatAge(epoch, now) ? `terjadi ${formatAge(epoch, now)}` : null,
@@ -244,7 +244,7 @@ export function evaluateEarthquakeDanger(quake, location, now = Date.now()) {
         .filter(Boolean)
         .join(' • '),
       distanceKm: Math.round(distanceKm),
-      distanceText: `Sekitar ${Math.round(distanceKm)} km dari ${place} (perkiraan jarak)`,
+      distanceText: `Sekitar ${Math.round(distanceKm)} km dari ${place} (jarak perkiraan)`,
       mmiText: mmi ? formatMmiEstimate(mmi) : null,
       guidance: quakeGuidance(tsunami, quake?.potensi),
       sourceLine: `Sumber resmi: ${cleanText(quake.sumber, 60) || 'BMKG'}${quake.dateTime ? ` • ${cleanText(quake.dateTime, 60)}` : ''}`,
@@ -269,7 +269,7 @@ export function evaluateVolcanoDanger(volcanoes, location, { stale = false } = {
     const distanceBonus = distanceKm <= 10 ? 20 : distanceKm <= 25 ? 12 : distanceKm <= 50 ? 5 : 0;
     const distancePenalty = Math.max(0, distanceKm - 50) * 0.3;
     const score = clampScore(base + distanceBonus - distancePenalty);
-    const levelName = statusLevel === 4 ? 'Awas (level IV)' : 'Siaga (level III)';
+    const levelName = statusLevel === 4 ? 'Awas (level IV, tertinggi)' : 'Siaga (level III)';
     const candidate = finalizeDanger(
       {
         // Level ikut di id: kenaikan level gunung = kejadian baru.
@@ -280,15 +280,15 @@ export function evaluateVolcanoDanger(volcanoes, location, { stale = false } = {
         headline: `${cleanText(volcano.name, 100) || 'Gunung api'} berstatus ${levelName}`,
         detail:
           cleanText(volcano.status?.description, 220) ||
-          'Status aktivitas gunung api meningkat menurut PVMBG/MAGMA.',
+          'Aktivitas gunung naik menurut PVMBG/MAGMA. Level III = Siaga, level IV = Awas (tertinggi).',
         distanceKm: Math.round(distanceKm),
-        distanceText: `Sekitar ${Math.round(distanceKm)} km dari ${cleanText(location?.name, 80) || 'lokasi Anda'} (perkiraan jarak)`,
+        distanceText: `Sekitar ${Math.round(distanceKm)} km dari ${cleanText(location?.name, 80) || 'lokasi Anda'} (jarak perkiraan)`,
         mmiText: null,
         guidance: [
           cleanText(volcano.status?.recommendation, 260) ||
-            'Jauhi zona bahaya dan ikuti rekomendasi resmi MAGMA PVMBG serta arahan BPBD setempat.',
-          'Siapkan masker dan tas siaga. Waspadai aliran sungai dari lereng gunung (lahar), terutama saat hujan.',
-          'Ikuti arahan petugas dan informasi resmi PVMBG/BPBD setempat.'
+            'Jauhi daerah berbahaya. Ikuti anjuran resmi MAGMA PVMBG dan BPBD setempat.',
+          'Siapkan masker dan tas siaga. Jauhi sungai dari lereng gunung; aliran lumpur (lahar) bisa turun, apalagi saat hujan.',
+          'Ikuti petugas dan info resmi PVMBG/BPBD setempat.'
         ],
         sourceLine: 'Sumber resmi: PVMBG / MAGMA Indonesia (ESDM)'
       },
@@ -344,24 +344,24 @@ export function evaluateHotspotDanger(hotspots, location, now = Date.now(), { st
       kind: 'kebakaran',
       score,
       title: 'Peringatan titik panas dekat',
-      headline: `Titik panas satelit sekitar ${Math.max(1, Math.round(distanceKm))} km dari ${place}`,
+      headline: `Satelit melihat titik panas sekitar ${Math.max(1, Math.round(distanceKm))} km dari ${place}`,
       detail: [
         formatAge(epoch, now) ? `terdeteksi ${formatAge(epoch, now)}` : null,
-        hotspot.confidence ? `keyakinan ${cleanText(hotspot.confidence, 30).toLowerCase()}` : null,
+        hotspot.confidence ? `keyakinan deteksi ${cleanText(hotspot.confidence, 30).toLowerCase()}` : null,
         nearbyCount > 1 ? `${nearbyCount} titik dalam 25 km` : null,
-        'titik panas satelit bisa berarti kebakaran lahan/hutan, tetapi juga sumber panas lain'
+        'titik panas bisa kebakaran lahan/hutan, bisa juga panas lain; belum tentu api'
       ]
         .filter(Boolean)
         .join(' • '),
       distanceKm: Math.round(distanceKm),
-      distanceText: `Sekitar ${Math.max(1, Math.round(distanceKm))} km dari ${place} (perkiraan jarak)`,
+      distanceText: `Sekitar ${Math.max(1, Math.round(distanceKm))} km dari ${place} (jarak perkiraan)`,
       mmiText: null,
       guidance: [
-        'Bila melihat api atau asap tebal mendekat, menjauhlah ke arah berlawanan angin dan hubungi 112.',
-        'Tutup jendela dan gunakan masker bila asap masuk ke rumah.',
-        'Jangan membakar lahan/sampah. Ikuti arahan petugas dan BPBD setempat.'
+        'Ada api atau asap tebal mendekat? Menjauh melawan arah angin, hubungi 112.',
+        'Asap masuk rumah? Tutup jendela, pakai masker.',
+        'Jangan bakar lahan atau sampah. Ikuti petugas dan BPBD setempat.'
       ],
-      sourceLine: 'Sumber: NASA FIRMS (deteksi satelit titik panas)'
+      sourceLine: 'Sumber: NASA FIRMS (satelit pendeteksi titik panas)'
     },
     { stale }
   );
@@ -407,7 +407,7 @@ export function evaluateWeatherDanger({ weather, bmkgWeather, location, now = Da
     Number.isFinite(precipitation) && precipitation >= 5
       ? `hujan sekitar ${Math.round(precipitation)} mm/jam`
       : null,
-    codeBonus >= 10 ? 'kode cuaca hujan sangat lebat/petir' : null
+    codeBonus >= 10 ? 'terdeteksi hujan sangat lebat/petir' : null
   ].filter(Boolean);
 
   return finalizeDanger(
@@ -416,19 +416,19 @@ export function evaluateWeatherDanger({ weather, bmkgWeather, location, now = Da
       kind: 'cuaca-ekstrem',
       score,
       title: 'Peringatan cuaca ekstrem',
-      headline: `Hujan lebat / cuaca ekstrem di sekitar ${place}`,
+      headline: `Cuaca berbahaya di sekitar ${place}: hujan lebat atau petir`,
       detail: reasons.join(' • '),
       distanceKm: 0,
       distanceText: `Di sekitar ${place}`,
       mmiText: null,
       guidance: [
-        'Hindari sungai, saluran air, dan jalan yang tergenang. Jangan menerobos banjir.',
-        'Waspadai longsor di lereng dan pohon/tiang yang bisa tumbang saat angin kencang.',
-        'Cabut peralatan listrik yang terendam air. Bila terancam, hubungi 112 dan ikuti arahan BPBD setempat.'
+        'Jauhi sungai dan jalan tergenang. Jangan terobos banjir.',
+        'Waspadai longsor di lereng. Angin kencang bisa menumbangkan pohon dan tiang.',
+        'Cabut alat listrik yang terendam. Terancam? Hubungi 112, ikuti BPBD setempat.'
       ],
       sourceLine: bmkgScore > 0
-        ? 'Sumber resmi: BMKG (prakiraan cuaca per kelurahan/desa)'
-        : 'Sumber: Open-Meteo (cuaca saat ini di lokasi Anda)'
+        ? 'Sumber resmi: BMKG (prakiraan cuaca per desa/kelurahan)'
+        : 'Sumber: Open-Meteo (cuaca sekarang, perkiraan model)'
     },
     // Basi hanya bila sumber yang memicu memang basi.
     { stale: (bmkgScore >= openMeteoScore && bmkgStale) || (openMeteoScore > bmkgScore && weatherStale) }
@@ -449,11 +449,11 @@ export function buildAlarmDanger(alarm) {
     distanceText: '',
     mmiText: null,
     guidance: [
-      'Periksa keadaan diri dan orang terdekat. Jauhi bangunan retak, tiang, dan kaca.',
-      'Bila di dekat pantai dan guncangan kuat/lama atau ada peringatan tsunami, segera ke tempat tinggi.',
-      'Ikuti arahan petugas dan informasi resmi BMKG/BPBD setempat. Keadaan darurat: hubungi 112.'
+      'Cek diri dan orang terdekat. Jauhi bangunan retak, tiang, dan kaca.',
+      'Di dekat pantai dan guncangan kuat atau lama, atau ada peringatan tsunami? Ke tempat tinggi sekarang.',
+      'Ikuti petugas dan info resmi BMKG/BPBD setempat. Darurat: hubungi 112.'
     ],
-    sourceLine: 'Sumber: alarm darurat GeoSiaga yang masuk ke perangkat ini'
+    sourceLine: 'Sumber: alarm darurat GeoSiaga yang masuk ke HP ini'
   });
 }
 

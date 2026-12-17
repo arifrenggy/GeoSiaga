@@ -69,7 +69,7 @@ async function gagal(error, status) {
         source: 'PVMBG / MAGMA Indonesia (ESDM)',
         sourceUrl: MAGMA_URL,
         fetchedAt: cache.fetchedAt,
-        catatan: 'Sumber resmi sedang tidak dapat dihubungi, menampilkan data terakhir yang tersimpan.',
+        catatan: 'Sumber resmi tidak bisa dihubungi. Ini data tersimpan terakhir, mungkin sudah berubah.',
         statuses: cache.statuses,
         daftar: cache.daftar || []
       },
@@ -99,7 +99,7 @@ async function inti(request) {
         html = await ambilHalaman(PROXY_URL + MAGMA_URL, { 'X-Return-Format': 'html' });
         jalur = 'cadangan';
       } catch (e) {
-        return gagal(`MAGMA tidak dapat dihubungi (langsung: ${galat}; cadangan: ${e.message})`, 502);
+        return gagal('MAGMA tidak bisa dihubungi. Status gunung api belum tersedia.', 502);
       }
     }
 
@@ -110,7 +110,7 @@ async function inti(request) {
     // Hasil parse terlalu sedikit kemungkinan format halaman berubah;
     // jangan timpa cache lengkap dengan data parsial.
     if (!statuses || Object.keys(statuses).length < 30) {
-      return gagal('Format halaman MAGMA berubah / tabel status tidak ditemukan lengkap', 502);
+      return gagal('Data MAGMA tidak terbaca lengkap. Status gunung api tidak ditampilkan agar tidak salah.', 502);
     }
 
     await simpanCache({ fetchedAt: new Date().toISOString(), statuses, daftar });
@@ -130,7 +130,7 @@ async function inti(request) {
       'public, max-age=60, stale-while-revalidate=120'
     );
   } catch (err) {
-    return gagal(`Gagal menghubungi MAGMA ESDM: ${err.message}`, 503);
+    return gagal('MAGMA ESDM tidak bisa dihubungi. Coba lagi nanti.', 503);
   }
 }
 

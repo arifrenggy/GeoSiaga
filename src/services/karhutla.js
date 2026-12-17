@@ -16,7 +16,7 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
   const coords = validLatLon(lat, lon);
   if (!coords) {
     // Koordinat tidak valid: jangan hitung jarak dari kota lain.
-    const error = 'Koordinat lokasi tidak valid, titik panas terdekat belum dapat ditentukan.';
+    const error = 'Koordinat tidak valid, jadi titik panas terdekat belum bisa ditentukan.';
     return withMeta({
       available: false,
       error,
@@ -48,7 +48,7 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
     hotspots: [],
     totalDetected: 0,
     error: null,
-    meta: makeMeta({ source: KARHUTLA_SOURCE, error: 'Data hotspot satelit belum dimuat' })
+    meta: makeMeta({ source: KARHUTLA_SOURCE, error: 'Data titik panas satelit belum dimuat' })
   };
 
   try {
@@ -89,11 +89,11 @@ export async function fetchKarhutlaData(lat, lon, weatherData, forceRefresh = fa
           stale: Boolean(data.stale),
           partial: Boolean(data.partial),
           note: data.catatan || null,
-          error: data.stale ? (data.catatan || 'Menampilkan data satelit terakhir yang tersimpan') : null
+          error: data.stale ? (data.catatan || 'Data satelit terakhir yang tersimpan, belum tentu terbaru') : null
         })
       };
     } else {
-      throw new Error(data?.error || `Endpoint hotspot merespons status ${res.status}`);
+      throw new Error(data?.error || `Layanan titik panas bermasalah (status ${res.status})`);
     }
   } catch (err) {
     // Sumber gagal: pakai hasil satelit terakhir dari cache, ditandai stale.

@@ -16,7 +16,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
       return (
         <div className="flat-card" style={{ padding: '1.5rem', marginBottom: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
           <Flame size={22} strokeWidth={2.2} style={{ marginBottom: '0.4rem' }} />
-          <div style={{ fontSize: '0.8rem', fontWeight: '600' }}>Data titik panas belum tersedia</div>
+          <div style={{ fontSize: '0.8rem', fontWeight: '600' }}>Data titik panas belum ada</div>
           <div style={{ fontSize: '0.7rem' }}>Muat ulang halaman untuk mencoba lagi.</div>
         </div>
       );
@@ -54,27 +54,27 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
   let statusTextColor = 'var(--text-main)';
   let statusIcon = <ShieldCheck size={16} color="var(--color-primary)" />;
   let statusMessage = nearest
-    ? 'Titik panas terdekat berjarak ' + nearest.distanceKm + ' km (' + firmsDetectionText(nearest) + '). Deteksi ' + windowDays + ' hari terakhir, bukan hanya hari ini.'
-    : 'Tidak ada titik panas satelit yang terdeteksi di sekitar lokasi Anda dalam deteksi ' + windowDays + ' hari terakhir.';
+    ? 'Titik panas terdekat: ' + nearest.distanceKm + ' km (' + firmsDetectionText(nearest) + '). Data ' + windowDays + ' hari terakhir, bukan hanya hari ini.'
+    : 'Tidak ada titik panas terdeteksi dalam ' + windowDays + ' hari terakhir.';
 
   if (isHazeActive) {
     statusBannerBg = 'var(--color-danger-bg)';
     statusBorder = 'var(--color-danger)';
     statusTextColor = 'var(--color-danger)';
     statusIcon = <Wind size={16} color="var(--color-danger)" />;
-    statusMessage = `PERINGATAN KABUT ASAP: Udara terpapar asap kiriman dari titik api di ${nearest?.locationLabel || 'wilayah sekitar'} (${nearest?.distanceKm || 0} km). Lahan setempat aman dari api, namun gunakan masker N95 untuk pernapasan!`;
+    statusMessage = `Kabut asap: udara terpapar asap dari titik api di ${nearest?.locationLabel || 'wilayah sekitar'} (${nearest?.distanceKm || 0} km). Pakai masker N95 saat di luar.`;
   } else if (isHighRisk) {
     statusBannerBg = 'var(--color-danger-bg)';
     statusBorder = 'var(--color-danger)';
     statusTextColor = 'var(--color-danger)';
     statusIcon = <AlertTriangle size={16} color="var(--color-danger)" />;
-    statusMessage = `STATUS RAWAN: Vegetasi di wilayah ${location.name} sangat kering & mudah terbakar akibat suhu panas.`;
+    statusMessage = `Rawan terbakar: lahan di ${location.name} sangat kering karena panas dan mudah terbakar.`;
   } else if (isModerateRisk) {
     statusBannerBg = 'var(--color-warning-bg)';
     statusBorder = 'var(--color-warning)';
     statusTextColor = '#b45309';
     statusIcon = <AlertTriangle size={16} color="#b45309" />;
-    statusMessage = `STATUS WASPADA: Semak & alang-alang mulai mengering. Hindari pembakaran sampah di ${location.name}.`;
+    statusMessage = `Waspada: semak dan alang-alang mulai kering. Jangan bakar sampah di ${location.name}.`;
   }
 
   if (isSatelliteAvailable && !hazeKnown && !isHazeActive) {
@@ -82,7 +82,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
     statusBorder = 'var(--border-flat)';
     statusTextColor = 'var(--text-muted)';
     statusIcon = <AlertTriangle size={16} color="#94a3b8" />;
-    statusMessage = 'Status kabut asap belum dapat dipastikan karena data kualitas udara belum tersedia. Titik panas terdekat berjarak ' + nearest.distanceKm + ' km (' + firmsDetectionText(nearest) + '), deteksi ' + windowDays + ' hari terakhir.';
+    statusMessage = 'Kabut asap belum bisa dipastikan karena data udara belum ada. Titik panas terdekat: ' + nearest.distanceKm + ' km (' + firmsDetectionText(nearest) + '), data ' + windowDays + ' hari terakhir.';
   }
 
   // Status jujur saat data satelit tidak tersedia (key belum diset / NASA FIRMS down)
@@ -91,7 +91,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
     statusBorder = 'var(--border-flat)';
     statusTextColor = 'var(--text-muted)';
     statusIcon = <AlertTriangle size={16} color="#94a3b8" />;
-    statusMessage = karhutlaData.error || 'Data hotspot satelit real-time tidak tersedia saat ini.';
+    statusMessage = karhutlaData.error || 'Data titik panas satelit belum tersedia.';
   }
 
   return (
@@ -120,7 +120,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
               {t.karhutlaSubtitle}
             </span>
             <span style={{ fontSize: '0.725rem', color: '#b45309', fontWeight: '800', display: 'block' }}>
-              Deteksi {windowDays} hari terakhir — titik di bawah belum tentu kebakaran hari ini.
+              Data {windowDays} hari terakhir. Titik di bawah belum tentu kebakaran hari ini.
             </span>
           </div>
         </div>
@@ -137,7 +137,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
               color: '#64748b',
               border: '1px solid #94a3b8'
             }}>
-              <span>DATA SATELIT TIDAK TERSEDIA</span>
+              <span>Data satelit belum ada</span>
             </span>
           ) : isHazeActive ? (
             <span style={{
@@ -165,7 +165,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
               color: '#64748b',
               border: '1px solid #94a3b8'
             }}>
-              <span>STATUS ASAP BELUM TERSEDIA</span>
+              <span>Status asap belum diketahui</span>
             </span>
           ) : (
             <span style={{
@@ -223,7 +223,7 @@ export function KarhutlaCard({ karhutlaData, airQualityData, location, onOpenMod
                 {nearest.locationLabel}
               </strong>
               <span style={{ fontSize: '0.775rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600', marginTop: '0.1rem' }}>
-                {firmsSatelliteLabel(nearest.satellite)} · Umur deteksi: {firmsDetectionText(nearest)} · Confidence {nearest.confidence}
+                Satelit {firmsSatelliteLabel(nearest.satellite)} · Umur deteksi: {firmsDetectionText(nearest)} · Keyakinan deteksi: {nearest.confidence}
               </span>
               <div style={{ marginTop: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Compass size={16} color="var(--color-primary)" />

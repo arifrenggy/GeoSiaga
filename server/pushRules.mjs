@@ -80,32 +80,32 @@ export function quakeAlertDecision(quake, city, { now = Date.now(), sentQuakeIds
   const base = { distanceKm, radiusKm, tsunami };
 
   if (!Number.isFinite(magnitude) || magnitude < 5) {
-    return { ...base, send: false, reason: 'Magnitudo di bawah ambang siaran M5,0' };
+    return { ...base, send: false, reason: 'Magnitudo di bawah M5,0' };
   }
   if (isDuplicateQuake(sentQuakeIds, quake.id)) {
-    return { ...base, send: false, reason: 'Kejadian yang sama sudah pernah dikirim (dedup)' };
+    return { ...base, send: false, reason: 'Kejadian sama sudah pernah dikirim' };
   }
   if (!isQuakeFresh(quake, now)) {
-    return { ...base, send: false, reason: 'Kejadian sudah lebih dari 6 jam, tidak disiarkan sebagai peringatan baru' };
+    return { ...base, send: false, reason: 'Kejadian sudah lewat 6 jam, bukan peringatan baru' };
   }
   if (tsunami) {
     return {
       ...base,
       send: true,
-      reason: `BMKG menyatakan potensi tsunami untuk gempa M${magnitude.toFixed(1)} ini, jadi disiarkan ke semua pelanggan (${Math.round(distanceKm)} km dari ${city?.name || 'lokasi Anda'})`
+      reason: `BMKG: gempa M${magnitude.toFixed(1)} berpotensi tsunami (${Math.round(distanceKm)} km dari ${city?.name || 'lokasi Anda'})`
     };
   }
   if (distanceKm <= radiusKm) {
     return {
       ...base,
       send: true,
-      reason: `Gempa M${magnitude.toFixed(1)} berjarak ${Math.round(distanceKm)} km dari ${city?.name || 'lokasi Anda'}, di dalam radius dampak ${radiusKm} km untuk magnitudo ini (sumber BMKG)`
+      reason: `Gempa M${magnitude.toFixed(1)}, ${Math.round(distanceKm)} km dari ${city?.name || 'lokasi Anda'}, di dalam radius dampak ${radiusKm} km (BMKG)`
     };
   }
   return {
     ...base,
     send: false,
-    reason: `Jarak ${Math.round(distanceKm)} km di luar radius dampak ${radiusKm} km untuk M${magnitude.toFixed(1)}`
+    reason: `Jarak ${Math.round(distanceKm)} km, di luar radius peringatan ${radiusKm} km`
   };
 }
 
@@ -114,7 +114,7 @@ export function heavyRainDecision(maxRainMmPerHour, thresholdMm = 10) {
   return {
     send: Number.isFinite(value) && value >= thresholdMm,
     reason: Number.isFinite(value)
-      ? `Prakiraan hujan maksimum ${value} mm/jam dalam 6 jam ke depan (ambang peringatan ${thresholdMm} mm/jam, sumber Open-Meteo)`
+      ? `Prakiraan hujan hingga ${value} mm/jam dalam 6 jam ke depan (Open-Meteo)`
       : 'Data prakiraan hujan tidak tersedia'
   };
 }
@@ -123,7 +123,7 @@ export function wildfireDecision(nearbyHighConfidenceCount, { radiusKm = 50, min
   const count = Number(nearbyHighConfidenceCount) || 0;
   return {
     send: count >= minCount,
-    reason: `${count} titik api satelit berkeyakinan tinggi dalam radius ${radiusKm} km (ambang peringatan ${minCount} titik, sumber NASA FIRMS)`
+    reason: `${count} titik api satelit dalam ${radiusKm} km (NASA FIRMS)`
   };
 }
 
@@ -150,10 +150,10 @@ export function zoneLabelForTimezone(timeZone) {
 /** Validasi satu kota/lokasi; mengembalikan pesan error atau null. */
 export function validateCityInput(city) {
   if (!city || typeof city !== 'object' || Array.isArray(city)) {
-    return 'Data kota tidak lengkap (name, lat, lon).';
+    return 'Data kota tidak lengkap.';
   }
   if (typeof city.name !== 'string' || !city.name.trim() || city.name.trim().length > 100) {
-    return 'Data kota tidak lengkap (name, lat, lon).';
+    return 'Data kota tidak lengkap.';
   }
   if (!Number.isFinite(city.lat) || city.lat < -12 || city.lat > 7) return 'Koordinat kota di luar wilayah Indonesia.';
   if (!Number.isFinite(city.lon) || city.lon < 93 || city.lon > 142) return 'Koordinat kota di luar wilayah Indonesia.';
@@ -283,9 +283,9 @@ export function validatePreferencesInput(preferences) {
   }
   if (preferences.types !== undefined) {
     const types = preferences.types;
-    if (!types || typeof types !== 'object' || Array.isArray(types)) return 'Preferensi jenis tidak valid.';
+    if (!types || typeof types !== 'object' || Array.isArray(types)) return 'Pilihan jenis peringatan tidak valid.';
     for (const [key, value] of Object.entries(types)) {
-      if (!PUSH_TYPES.includes(key) || typeof value !== 'boolean') return 'Preferensi jenis tidak valid.';
+      if (!PUSH_TYPES.includes(key) || typeof value !== 'boolean') return 'Pilihan jenis peringatan tidak valid.';
     }
   }
   if (preferences.quietHours !== undefined) {
@@ -297,9 +297,9 @@ export function validatePreferencesInput(preferences) {
     if (quiet.enabled !== undefined && typeof quiet.enabled !== 'boolean') return 'Jam tenang tidak valid.';
     const start = quiet.start === undefined ? null : parseClockMinutes(quiet.start);
     const end = quiet.end === undefined ? null : parseClockMinutes(quiet.end);
-    if (quiet.start !== undefined && start === null) return 'Jam tenang tidak valid (format HH:MM).';
-    if (quiet.end !== undefined && end === null) return 'Jam tenang tidak valid (format HH:MM).';
-    if (start !== null && end !== null && start === end) return 'Jam tenang tidak valid (awal dan akhir sama).';
+    if (quiet.start !== undefined && start === null) return 'Jam tenang tidak valid. Pakai format JJ:MM.';
+    if (quiet.end !== undefined && end === null) return 'Jam tenang tidak valid. Pakai format JJ:MM.';
+    if (start !== null && end !== null && start === end) return 'Jam tenang tidak valid: mulai dan selesai sama.';
   }
   return null;
 }
@@ -330,7 +330,7 @@ export function validateLocationsInput(locations) {
   if (locations === undefined) return null;
   if (!Array.isArray(locations)) return 'Daftar lokasi tidak valid.';
   if (locations.length > MAX_SUBSCRIBER_LOCATIONS) {
-    return `Lokasi terdaftar maksimal ${MAX_SUBSCRIBER_LOCATIONS} (kota utama + 5 favorit).`;
+    return `Lokasi maks ${MAX_SUBSCRIBER_LOCATIONS} (kota utama + 5 favorit).`;
   }
   for (const location of locations) {
     const error = validateCityInput(location);
@@ -340,30 +340,30 @@ export function validateLocationsInput(locations) {
 }
 
 function validateEndpoint(endpoint) {
-  if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 2048) return 'Subscription tidak valid.';
+  if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 2048) return 'Pendaftaran notifikasi tidak valid.';
   let url;
   try {
     url = new URL(endpoint);
   } catch {
-    return 'Subscription tidak valid.';
+    return 'Pendaftaran notifikasi tidak valid.';
   }
-  if (url.protocol !== 'https:') return 'Endpoint push harus HTTPS.';
+  if (url.protocol !== 'https:') return 'Alamat notifikasi harus HTTPS.';
   return null;
 }
 
 /** Validasi input langganan push (termasuk preferences/locations v2). */
 export function validateSubscriptionInput(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Subscription tidak valid.';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Pendaftaran notifikasi tidak valid.';
   const subscription = body.subscription;
   if (!subscription || typeof subscription !== 'object' || Array.isArray(subscription)) {
-    return 'Subscription tidak valid.';
+    return 'Pendaftaran notifikasi tidak valid.';
   }
   const endpointError = validateEndpoint(subscription.endpoint);
   if (endpointError) return endpointError;
   const p256dh = subscription.keys?.p256dh;
   const auth = subscription.keys?.auth;
-  if (typeof p256dh !== 'string' || !p256dh || p256dh.length > 512) return 'Subscription tidak valid.';
-  if (typeof auth !== 'string' || !auth || auth.length > 512) return 'Subscription tidak valid.';
+  if (typeof p256dh !== 'string' || !p256dh || p256dh.length > 512) return 'Pendaftaran notifikasi tidak valid.';
+  if (typeof auth !== 'string' || !auth || auth.length > 512) return 'Pendaftaran notifikasi tidak valid.';
   const cityError = validateCityInput(body.city);
   if (cityError) return cityError;
   return validateLocationsInput(body.locations) || validatePreferencesInput(body.preferences);
@@ -663,7 +663,7 @@ export function isQuietHoursActive(preferences, city, now = Date.now()) {
  */
 export function deliveryGate({ type, urgent = false, preferences, city, now = Date.now() } = {}) {
   if (!PUSH_TYPES.includes(type)) {
-    return { send: false, blockedBy: 'unknown-type', quiet: false, urgent: Boolean(urgent), reason: `Jenis notifikasi tidak dikenal: ${type}` };
+    return { send: false, blockedBy: 'unknown-type', quiet: false, urgent: Boolean(urgent), reason: `Jenis peringatan tidak dikenal: ${type}` };
   }
   const prefs = normalizePreferences(preferences);
   if (prefs.types[type] === false) {
@@ -685,7 +685,7 @@ export function deliveryGate({ type, urgent = false, preferences, city, now = Da
     blockedBy: null,
     quiet,
     urgent: Boolean(urgent),
-    reason: quiet ? 'Urgent keselamatan menembus jam tenang' : 'Jenis aktif dan di luar jam tenang'
+    reason: quiet ? 'Peringatan darurat tetap masuk saat jam tenang' : 'Jenis aktif, di luar jam tenang'
   };
 }
 
@@ -719,20 +719,20 @@ export function quakeRevisionDecision(previous, quake, { now = Date.now() } = {}
   const tsunami = hasTsunamiPotential(quake?.potensi);
   const base = { magnitude, tsunami };
   if (!previous || typeof previous !== 'object') {
-    return { ...base, retrigger: false, kind: null, reason: 'Belum ada versi sebelumnya untuk penerima ini' };
+    return { ...base, retrigger: false, kind: null, reason: 'Belum ada data sebelumnya untuk HP ini' };
   }
   if (!Number.isFinite(magnitude)) {
-    return { ...base, retrigger: false, kind: null, reason: 'Magnitudo revisi tidak valid' };
+    return { ...base, retrigger: false, kind: null, reason: 'Magnitudo pembaruan tidak valid' };
   }
   if (!isQuakeFresh(quake, now)) {
-    return { ...base, retrigger: false, kind: null, reason: 'Kejadian sudah tidak segar, revisi tidak disiarkan ulang' };
+    return { ...base, retrigger: false, kind: null, reason: 'Kejadian sudah lama, pembaruan tidak dikirim ulang' };
   }
   if (tsunami && !previous.tsunami) {
     return {
       ...base,
       retrigger: true,
       kind: 'tsunami-baru',
-      reason: `Revisi BMKG: gempa M${magnitude.toFixed(1)} kini dinyatakan berpotensi tsunami (sebelumnya tidak)`
+      reason: `Pembaruan BMKG: gempa M${magnitude.toFixed(1)} kini berpotensi tsunami`
     };
   }
   const previousMagnitude = Number(previous.magnitude);
@@ -741,10 +741,10 @@ export function quakeRevisionDecision(previous, quake, { now = Date.now() } = {}
       ...base,
       retrigger: true,
       kind: 'magnitudo-naik',
-      reason: `Revisi BMKG: magnitudo naik dari M${previousMagnitude.toFixed(1)} menjadi M${magnitude.toFixed(1)}`
+      reason: `Pembaruan BMKG: magnitudo naik M${previousMagnitude.toFixed(1)} ke M${magnitude.toFixed(1)}`
     };
   }
-  return { ...base, retrigger: false, kind: null, reason: 'Revisi tidak memenuhi pemicu ulang (tsunami baru atau magnitudo naik >= 0,5)' };
+  return { ...base, retrigger: false, kind: null, reason: 'Pembaruan tidak cukup besar untuk dikirim ulang' };
 }
 
 // --- State pemeriksa: normalisasi + pemangkasan ---

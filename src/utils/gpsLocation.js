@@ -108,7 +108,7 @@ export function gpsPositionSummary(input) {
     );
   }
   if (gps.positionSource) parts.push(`sumber: ${gps.positionSource}`);
-  else if (gps.isCached) parts.push('sumber: posisi tersimpan perangkat (cache)');
+  else if (gps.isCached) parts.push('sumber: posisi tersimpan di HP');
   const positionTime = gps.positionAt
     ? formatDateTimeInZone(gps.positionAt, timezoneForLongitude(gps.lon))
     : '';
@@ -232,24 +232,24 @@ export function gpsErrorMessage(error) {
   const code = error?.code;
   const triedAllStages = Array.isArray(error?.attempts) && error.attempts.length >= 3;
   const triedText = triedAllStages
-    ? ' Sudah dicoba posisi tersimpan, GPS presisi, dan jaringan/Wi-Fi.'
+    ? ' Sudah dicoba: posisi tersimpan, GPS, dan jaringan/Wi-Fi.'
     : '';
   if (code === 1) {
-    return 'Izin lokasi ditolak. GeoSiaga tidak memakai lokasi apa pun dan lokasi tidak diubah. Untuk mengizinkan, buka pengaturan izin lokasi untuk situs/aplikasi GeoSiaga di peramban atau Pengaturan HP, pilih Izinkan, dan pastikan saklar Lokasi HP menyala. Anda tetap bisa memilih kota secara manual.';
+    return 'Izin lokasi ditolak. Lokasi tidak dipakai dan tidak diubah. Untuk mengizinkan: buka izin lokasi GeoSiaga di browser/Pengaturan HP, pilih Izinkan, dan nyalakan Lokasi HP. Anda tetap bisa memilih kota secara manual.';
   }
   if (code === 2) {
-    return `Posisi tidak tersedia saat ini.${triedText} Kemungkinan saklar Lokasi HP mati, layanan lokasi dibatasi, atau sinyal sangat lemah. Nyalakan Lokasi di Pengaturan HP, nyalakan data/Wi-Fi, lalu coba lagi di tempat terbuka. Lokasi tidak diubah; Anda tetap bisa memilih kota secara manual.`;
+    return `Posisi tidak tersedia saat ini.${triedText} Mungkin saklar Lokasi HP mati atau sinyal lemah. Nyalakan Lokasi dan data/Wi-Fi, lalu coba lagi di tempat terbuka. Lokasi tidak diubah; Anda bisa memilih kota secara manual.`;
   }
   if (code === 3) {
-    return `Permintaan lokasi kehabisan waktu (timeout).${triedText} Pastikan saklar Lokasi HP menyala, lalu coba lagi di luar ruangan atau dekat jendela dan beri waktu sampai pencarian selesai. Lokasi tidak diubah; Anda tetap bisa memilih kota secara manual.`;
+    return `Pencarian lokasi terlalu lama (timeout).${triedText} Pastikan Lokasi HP menyala, coba lagi di luar ruangan/dekat jendela, dan tunggu sampai selesai. Lokasi tidak diubah; Anda bisa memilih kota secara manual.`;
   }
   if (code === 'insecure') {
-    return 'Lokasi hanya bisa diminta melalui koneksi aman HTTPS. Buka GeoSiaga dari alamat resminya, atau pilih kota secara manual.';
+    return 'Lokasi hanya bisa diminta lewat koneksi aman (HTTPS). Buka GeoSiaga dari alamat resminya, atau pilih kota secara manual.';
   }
   if (code === 'unsupported' || (error?.message && /tidak didukung/i.test(error.message))) {
-    return 'Peramban ini tidak mendukung geolocation. Coba peramban lain yang mendukung lokasi, atau pilih kota secara manual.';
+    return 'Browser ini tidak mendukung lokasi. Coba browser lain, atau pilih kota secara manual.';
   }
-  return 'Gagal mendapatkan lokasi. Lokasi tidak diubah; periksa saklar Lokasi dan izin lokasi HP, coba lagi, atau pilih kota secara manual.';
+  return 'Lokasi gagal didapat dan tidak diubah. Periksa Lokasi dan izin lokasi HP, coba lagi, atau pilih kota secara manual.';
 }
 
 // --- Penyimpanan lokal (storage bisa disuntik untuk pengujian) ---

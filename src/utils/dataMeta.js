@@ -36,7 +36,7 @@ export function withMeta(data, meta) {
 
 export function metaOf(data, fallbackSource) {
   if (data?.meta) return makeMeta(data.meta);
-  return makeMeta({ source: fallbackSource, error: data ? null : 'Data belum tersedia' });
+  return makeMeta({ source: fallbackSource, error: data ? null : 'Data belum diambil' });
 }
 
 /** Gabungkan metadata beberapa sumber: ambil waktu tertua, stale bila ada yang stale. */
@@ -57,20 +57,20 @@ export function describeMeta(meta, now = Date.now()) {
   const time = formatTimeInZone(m.fetchedAt, m.timezone);
   const age = ageLabel(m.fetchedAt, now);
   if (m.stale) {
-    return `Sumber: ${m.source} • data lama${age ? ` (${age})` : ''}${time ? `, terakhir berhasil ${time}` : ''} — sumber sedang tidak terhubung`;
+    return `Sumber: ${m.source} • data lama${age ? ` (${age})` : ''}${time ? `, terakhir diambil ${time}` : ''}. Sumber sedang bermasalah, angka ini mungkin sudah berubah.`;
   }
   if (m.error && !m.fetchedAt) {
-    return `Sumber: ${m.source} • belum berhasil dimuat`;
+    return `Sumber: ${m.source} • belum diambil`;
   }
-  if (time) return `Sumber: ${m.source} • diperbarui ${time}${age && age !== 'baru saja' ? ` (${age})` : ''}${m.partial ? ' — sebagian sumber terganggu' : ''}${m.error ? ' — penyegaran terakhir gagal' : ''}`;
+  if (time) return `Sumber: ${m.source} • diambil ${time}${age && age !== 'baru saja' ? ` (${age})` : ''}${m.partial ? ' — sebagian sumber bermasalah' : ''}${m.error ? ' — pembaruan terakhir gagal, data ini mungkin lama' : ''}`;
   return `Sumber: ${m.source}`;
 }
 
 /** Status ringkas untuk panel status sumber. */
 export function sourceStatus(meta) {
   const m = makeMeta(meta || {});
-  if (m.stale) return { code: 'stale', label: 'Data lama (sumber terganggu)' };
-  if (!m.fetchedAt) return { code: 'error', label: 'Belum terhubung' };
-  if (m.error) return { code: 'stale', label: 'Penyegaran terakhir gagal' };
-  return { code: 'ok', label: 'Terhubung' };
+  if (m.stale) return { code: 'stale', label: 'Data lama, sumber bermasalah' };
+  if (!m.fetchedAt) return { code: 'error', label: 'Belum diambil' };
+  if (m.error) return { code: 'stale', label: 'Pembaruan terakhir gagal' };
+  return { code: 'ok', label: 'Termuat' };
 }

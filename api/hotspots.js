@@ -59,7 +59,7 @@ async function inti(request) {
     if (aktif.length === 0) {
       const alasan = results.map((r) => `${r.label}: ${r.error || 'gagal'}`).join('; ');
       return json(
-        { available: false, stale: false, source: 'NASA FIRMS', fetchedAt: null, error: `NASA FIRMS tidak dapat dihubungi (${alasan})` },
+        { available: false, stale: false, source: 'NASA FIRMS', fetchedAt: null, error: 'NASA FIRMS tidak bisa dihubungi. Data titik panas belum tersedia.' },
         502
       );
     }
@@ -106,7 +106,7 @@ async function inti(request) {
       'public, max-age=60, stale-while-revalidate=120'
     );
   } catch (err) {
-    return json({ available: false, error: `Gagal menghubungi NASA FIRMS: ${err.message}` }, 503);
+    return json({ available: false, error: 'NASA FIRMS tidak bisa dihubungi. Coba lagi nanti.' }, 503);
   }
 }
 
@@ -282,7 +282,7 @@ export default async function handler(request) {
   const cadangan = mem.payload || await bacaDisk();
   if (cadangan) {
     return json(
-      { ...cadangan, stale: true, catatan: 'Sumber sedang tidak dapat dihubungi, menampilkan data terakhir yang tersimpan.' },
+      { ...cadangan, stale: true, catatan: 'Sumber tidak bisa dihubungi. Ini data tersimpan terakhir, mungkin sudah berubah.' },
       200,
       'public, max-age=60'
     );

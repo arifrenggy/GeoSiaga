@@ -17,14 +17,14 @@ export const NOTIFICATION_PREFS_STORAGE_KEY = 'geosiaga_notification_preferences
 export const FAVORITE_LOCATIONS_STORAGE_KEY = 'geosiaga_favorite_locations';
 
 export const NOTIFICATION_TYPES = [
-  { key: 'gempa', label: 'Gempa bumi', description: 'Gempa signifikan di sekitar lokasi Anda.' },
+  { key: 'gempa', label: 'Gempa bumi', description: 'Gempa besar/terasa di dekat lokasi Anda.' },
   { key: 'tsunami', label: 'Tsunami', description: 'Potensi tsunami dari BMKG.' },
-  { key: 'hujan', label: 'Hujan lebat', description: 'Hujan ekstrem yang berisiko banjir.' },
-  { key: 'karhutla', label: 'Karhutla', description: 'Titik panas kebakaran hutan dan lahan.' },
-  { key: 'udara', label: 'Kualitas udara', description: 'Udara tidak sehat (AQI tinggi).' },
+  { key: 'hujan', label: 'Hujan lebat', description: 'Hujan sangat lebat, berisiko banjir.' },
+  { key: 'karhutla', label: 'Karhutla', description: 'Titik api hutan/lahan di dekat Anda.' },
+  { key: 'udara', label: 'Kualitas udara', description: 'Udara tidak sehat.' },
   { key: 'gunung', label: 'Gunung api', description: 'Perubahan aktivitas gunung api.' },
-  { key: 'laporan', label: 'Laporan berkala', description: 'Ringkasan kondisi wilayah secara berkala.' },
-  { key: 'perubahan', label: 'Perubahan penting', description: 'Perubahan status penting lainnya di wilayah Anda.' }
+  { key: 'laporan', label: 'Laporan berkala', description: 'Ringkasan kondisi daerah Anda.' },
+  { key: 'perubahan', label: 'Perubahan penting', description: 'Perubahan penting lain di daerah Anda.' }
 ];
 
 export const NOTIFICATION_TYPE_KEYS = NOTIFICATION_TYPES.map((t) => t.key);

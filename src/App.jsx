@@ -116,7 +116,7 @@ const EmergencyMode = lazy(() =>
 );
 
 // Loading Fallback Component
-function ComponentSkeleton({ height = '200px', label = 'Memuat komponen...' }) {
+function ComponentSkeleton({ height = '200px', label = 'Memuat…' }) {
   return (
     <div
       style={{
@@ -180,11 +180,11 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     // pemicu uji dari browser: ?test_alarm=1 (tanpa menunggu push)
     if (params.get('test_alarm') === '1') {
-      nyalakanAlarm({ title: 'UJI ALARM', body: 'Ini alarm uji GeoSiaga. Bunyi akan berhenti saat Anda menekan Hentikan Alarm.' });
+      nyalakanAlarm({ title: 'UJI ALARM', body: 'Ini alarm uji, bukan darurat. Tekan Hentikan Alarm untuk mematikan bunyi.' });
     }
     // pemicu dari klik notifikasi darurat: ?alarm=1
     if (params.get('alarm') === '1') {
-      const pesan = { title: 'PERINGATAN DARURAT', body: 'Buka panel bencana untuk detail kejadian di wilayah Anda.' };
+      const pesan = { title: 'PERINGATAN DARURAT', body: 'Buka Mode Darurat, lihat kejadiannya, lalu ikuti langkah aman.' };
       nyalakanAlarm(pesan);
       setAlarmDanger({ id: `alarm-${Date.now()}`, ...pesan });
       setEmergencyMode('darurat');
@@ -318,7 +318,7 @@ export function App() {
         ok: true,
         applied: false,
         message:
-          'Pengaturan tersimpan di perangkat ini. Aktifkan notifikasi lewat tombol lonceng agar peringatan terkirim sesuai pengaturan ini.'
+          'Pengaturan tersimpan di HP ini. Nyalakan notifikasi lewat tombol lonceng supaya peringatan terkirim.'
       };
     }
     setNotificationsEnabled(true);
@@ -330,13 +330,13 @@ export function App() {
       ? {
           ok: true,
           applied: true,
-          message: 'Pengaturan tersimpan dan diterapkan. Peringatan berikutnya mengikuti pilihan Anda.'
+          message: 'Pengaturan tersimpan. Peringatan berikutnya mengikuti pilihan Anda.'
         }
       : {
           ok: false,
           applied: false,
           message:
-            'Pengaturan tersimpan di perangkat ini, tetapi belum berhasil diterapkan ke server. Periksa koneksi lalu tekan Simpan & Terapkan lagi.'
+            'Pengaturan tersimpan di HP ini, tapi belum terkirim ke server. Cek koneksi, lalu tekan Simpan & Terapkan lagi.'
         };
   };
 
@@ -353,7 +353,7 @@ export function App() {
     if (permission !== 'granted') {
       return {
         ok: false,
-        message: 'Izin notifikasi belum aktif. Aktifkan lewat tombol lonceng, lalu daftar ulang.'
+        message: 'Notifikasi belum diizinkan. Nyalakan lewat tombol lonceng, lalu coba lagi.'
       };
     }
     setNotificationsEnabled(true);
@@ -365,8 +365,8 @@ export function App() {
       { force: true }
     );
     return result.ok
-      ? { ok: true, message: 'Perangkat ini terdaftar ulang dengan alamat langganan terbaru.' }
-      : { ok: false, message: 'Daftar ulang belum berhasil ke server. Periksa koneksi lalu coba lagi.' };
+      ? { ok: true, message: 'HP ini sudah terdaftar ulang untuk peringatan.' }
+      : { ok: false, message: 'Daftar ulang gagal. Cek koneksi, lalu coba lagi.' };
   };
   const lastQuakeIdRef = useRef(null);
   // Online / Offline Status
@@ -459,7 +459,7 @@ export function App() {
 
   const handleRequestNotification = async () => {
     if (!('Notification' in window)) {
-      alert('Browser ini tidak mendukung notifikasi Web.');
+      alert('Browser ini tidak bisa menampilkan notifikasi.');
       return;
     }
     const perm = await Notification.requestPermission();
@@ -478,12 +478,12 @@ export function App() {
         : { ok: false, reason: 'no-city' };
       new Notification('GeoSiaga Aktif', {
         body: result.ok
-          ? `Peringatan dini untuk wilayah ${notificationCity.name} aktif, mengikuti pengaturan notifikasi Anda.`
-          : 'Notifikasi aktif di aplikasi, tetapi pendaftaran peringatan berbasis daerah belum berhasil. Periksa koneksi lalu coba lagi.',
+          ? `Peringatan untuk ${notificationCity.name} aktif, sesuai pengaturan Anda.`
+          : 'Notifikasi aktif, tapi pendaftaran peringatan wilayah gagal. Cek koneksi, lalu coba lagi.',
         icon: '/icons/icon-192.png'
       });
     } else if (perm === 'denied') {
-      alert('Notifikasi diblokir untuk situs ini. Izinkan notifikasi lewat pengaturan browser, lalu coba lagi.');
+      alert('Notifikasi diblokir. Izinkan lewat pengaturan browser, lalu coba lagi.');
     }
   };
 
@@ -511,7 +511,7 @@ export function App() {
         ) {
           playDisasterAlarm();
           new Notification(`🚨 Gempa M${quake.magnitude.toFixed(1)} — ${quake.wilayah}`, {
-            body: `Kedalaman ${quake.depth} • ${quake.potensi}. Buka GeoSiaga untuk detail & panduan darurat.`,
+            body: `Kedalaman ${quake.depth} • ${quake.potensi}. Buka GeoSiaga untuk langkah aman.`,
             icon: '/icons/icon-192.png',
             tag: 'gempa-terbaru'
           });
@@ -591,7 +591,7 @@ export function App() {
           !isQuietHoursActive(notificationPreferencesRef.current)
         ) {
           new Notification('Peringatan Polusi Udara', {
-            body: `AQI di ${location.name} mencapai ${aqi.current.aqi} (Tidak Sehat).`,
+            body: `Udara di ${location.name} tidak sehat (AQI ${aqi.current.aqi}). Kurangi aktivitas luar; pakai masker bila keluar.`,
             icon: '/icons/icon-192.png'
           });
         }
@@ -685,7 +685,7 @@ export function App() {
   const handleFocusQuake = (quake) => {
     if (quake && quake.lat && quake.lon) {
       selectCity({
-        name: `Lokasi Gempa (${quake.magnitude} SR)`,
+        name: `Lokasi gempa M ${quake.magnitude}`,
         province: quake.wilayah,
         lat: quake.lat,
         lon: quake.lon
@@ -711,16 +711,16 @@ export function App() {
   const isQuakeAlert = latestEarthquake && latestEarthquake.magnitude >= 5.5;
 
   const sourceItems = [
-    { name: 'BMKG (gempa)', meta: latestEarthquake?.meta || recentEarthquakes?.meta || makeMeta({ source: 'BMKG', error: 'Belum dimuat' }) },
-    { name: 'PVMBG / MAGMA (gunung api)', meta: volcanoMeta },
-    { name: 'NASA FIRMS (titik panas)', meta: karhutlaData?.meta || makeMeta({ source: 'NASA FIRMS', error: 'Belum dimuat' }) },
-    { name: 'Open-Meteo (cuaca)', meta: weatherData?.meta || makeMeta({ source: 'Open-Meteo (cuaca)', error: 'Belum dimuat' }) },
-    { name: 'Open-Meteo (kualitas udara)', meta: airQualityData?.meta || makeMeta({ source: 'Open-Meteo (kualitas udara)', error: 'Belum dimuat' }) }
+    { name: 'BMKG (gempa)', meta: latestEarthquake?.meta || recentEarthquakes?.meta || makeMeta({ source: 'BMKG', error: 'Belum termuat' }) },
+    { name: 'PVMBG/MAGMA (gunung api)', meta: volcanoMeta },
+    { name: 'NASA FIRMS (titik panas satelit)', meta: karhutlaData?.meta || makeMeta({ source: 'NASA FIRMS', error: 'Belum termuat' }) },
+    { name: 'Open-Meteo (cuaca)', meta: weatherData?.meta || makeMeta({ source: 'Open-Meteo (cuaca)', error: 'Belum termuat' }) },
+    { name: 'Open-Meteo (kualitas udara)', meta: airQualityData?.meta || makeMeta({ source: 'Open-Meteo (kualitas udara)', error: 'Belum termuat' }) }
   ];
   const sumberTerganggu = sourceItems.filter((item) => sourceStatus(item.meta).code !== 'ok').length;
   const sourceSummary = sumberTerganggu
-    ? `${sumberTerganggu} sumber data terganggu`
-    : 'semua sumber data segar';
+    ? `${sumberTerganggu} sumber data bermasalah`
+    : 'semua sumber data terbaru';
   const jarakGempaKm = latestEarthquake
     ? Math.round(calculateDistance(location.lat, location.lon, latestEarthquake.lat, latestEarthquake.lon))
     : null;
@@ -797,14 +797,14 @@ export function App() {
         }
       }
       setSafetyNotice(
-        'Status Saya Aman tercatat. Panel kejadian ini disembunyikan; lihat hitungan orang sekitar lewat Status keselamatan.'
+        'Kabar Saya Aman tercatat. Panel ini disembunyikan. Kabar orang sekitar ada di Status keselamatan.'
       );
     } else {
       // Butuh Bantuan tidak menghilangkan akses darurat.
       if (dismissedDanger?.eventId === markedDanger.id) {
         setDismissedDanger(saveDismissedDanger(null));
       }
-      setSafetyNotice('Status Butuh Bantuan tercatat. Panel darurat tetap tampil agar bantuan mudah diakses.');
+      setSafetyNotice('Kabar Butuh Bantuan tercatat. Panel darurat tetap tampil.');
     }
   };
 
@@ -857,7 +857,7 @@ export function App() {
             🚨 {(alarmPesan && alarmPesan.title) || 'PERINGATAN DARURAT'}
           </div>
           <div style={{ fontSize: 13, marginTop: 4, opacity: 0.95 }}>
-            {(alarmPesan && alarmPesan.body) || 'Segera periksa informasi bencana di dasbor.'}
+            {(alarmPesan && alarmPesan.body) || 'Buka Mode Darurat dan ikuti langkah aman.'}
           </div>
           <button
             onClick={() => setEmergencyMode('darurat')}
@@ -1047,7 +1047,7 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <Download size={18} color="var(--color-primary)" />
             <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-main)' }}>
-              Pasang aplikasi GeoSiaga di layar utama HP Anda untuk akses instan & offline.
+              Pasang GeoSiaga di layar utama HP. Lebih cepat dibuka, bisa offline.
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1086,7 +1086,7 @@ export function App() {
           fontWeight: '700'
         }}>
           <WifiOff size={16} />
-          <span>Mode Offline: Menampilkan data cache lokal terakhir.</span>
+          <span>Offline. Yang tampil data terakhir di HP ini, mungkin sudah berubah.</span>
         </div>
       )}
 
@@ -1101,8 +1101,8 @@ export function App() {
               </strong>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-main)', fontWeight: '600' }}>
                 {isAqiAlert
-                  ? `${t.alertAqiDesc} (AQI: ${currentAqi}, melewati ambang 150 — sumber Open-Meteo).`
-                  : `Gempa M ${latestEarthquake?.magnitude} terjadi di ${latestEarthquake?.wilayah}${jarakGempaKm !== null && Number.isFinite(jarakGempaKm) ? `, sekitar ${jarakGempaKm} km dari ${location.name}` : ''}. Peringatan tampil karena magnitudo ≥ 5,5 (sumber BMKG).`}
+                  ? `${t.alertAqiDesc} (AQI ${currentAqi}, di atas batas 150. Sumber: Open-Meteo).`
+                  : `Gempa M ${latestEarthquake?.magnitude} (M = kekuatan gempa) di ${latestEarthquake?.wilayah}${jarakGempaKm !== null && Number.isFinite(jarakGempaKm) ? `, sekitar ${jarakGempaKm} km dari ${location.name}` : ''}. Peringatan ini tampil karena kekuatannya 5,5 atau lebih. Sumber: BMKG.`}
               </span>
             </div>
           </div>
@@ -1141,13 +1141,13 @@ export function App() {
             </span>
             {visibleDanger.others?.length > 0 && (
               <span style={{ fontSize: '0.82rem', display: 'block', marginTop: '0.2rem', lineHeight: 1.5 }}>
-                Bahaya lain: {visibleDanger.others.map((o) => `${o.headline} (skor ${o.score})`).join('; ')}
+                Bahaya lain: {visibleDanger.others.map((o) => `${o.headline} (tingkat bahaya perkiraan ${o.score}/100)`).join('; ')}
               </span>
             )}
             {panelCounts && (
               <span style={{ fontSize: '0.88rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.45rem' }}>
-                <Users size={17} /> Di sekitar Anda ({panelCounts.scope === 'radius' ? `radius ${panelCounts.radiusKm} km` : 'nasional'},{' '}
-                {panelCounts.hours} jam terakhir): {panelCounts.aman} menandai Aman • {panelCounts.butuhBantuan} Butuh Bantuan
+                <Users size={17} /> {panelCounts.scope === 'radius' ? `Radius ${panelCounts.radiusKm} km` : 'Seluruh Indonesia'},{' '}
+                {panelCounts.hours} jam terakhir: {panelCounts.aman} orang menandai Aman, {panelCounts.butuhBantuan} Butuh Bantuan (laporan pengguna GeoSiaga, bukan data resmi)
               </span>
             )}
           </div>
@@ -1217,7 +1217,7 @@ export function App() {
             </span>
             {panelCounts && (
               <span style={{ fontSize: '0.85rem', fontWeight: 800, display: 'block', marginTop: '0.35rem' }}>
-                Di sekitar Anda: {panelCounts.aman} menandai Aman • {panelCounts.butuhBantuan} Butuh Bantuan
+                {panelCounts.scope === 'radius' ? `Radius ${panelCounts.radiusKm} km` : 'Seluruh Indonesia'}, {panelCounts.hours} jam terakhir: {panelCounts.aman} orang menandai Aman, {panelCounts.butuhBantuan} Butuh Bantuan (laporan pengguna GeoSiaga, bukan data resmi)
               </span>
             )}
           </div>
@@ -1227,7 +1227,7 @@ export function App() {
               className="flat-btn-secondary"
               style={{ flex: '1 1 180px', minHeight: 48, fontWeight: 900 }}
             >
-              Lihat Panduan & Tandai Status
+              Lihat langkah aman
             </button>
             <button
               onClick={handleQuickSafe}
@@ -1279,7 +1279,7 @@ export function App() {
         }}
       >
         <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 650 }}>
-          Kabar keselamatan Anda dan orang di sekitar
+          Beri kabar: aman atau butuh bantuan
         </span>
         <button
           onClick={() => setEmergencyMode('status')}
@@ -1332,7 +1332,7 @@ export function App() {
       {/* Row 2: UV + Hourly Chart */}
       <div className="dashboard-grid-2">
         <UvCard uvIndex={weatherData?.current?.uvIndex ?? 0} loading={loading} meta={weatherData?.meta} />
-        <Suspense fallback={<ComponentSkeleton height="240px" label="Memuat tren kualitas udara..." />}>
+        <Suspense fallback={<ComponentSkeleton height="240px" label="Memuat tren udara…" />}>
           <AqiChart
             hourlyData={airQualityData?.hourly}
             timezone={zoneLabel(airQualityData?.timezone || airQualityData?.meta?.timezone)}
@@ -1347,14 +1347,14 @@ export function App() {
 
       {/* Row 3: 7-Day Forecast */}
       <div style={{ marginBottom: '1.5rem' }}>
-        <Suspense fallback={<ComponentSkeleton height="260px" label="Memuat Prakiraan Cuaca 7 Hari..." />}>
+        <Suspense fallback={<ComponentSkeleton height="260px" label="Memuat prakiraan cuaca 7 hari…" />}>
           <WeatherForecastChart dailyData={weatherData?.daily} />
         </Suspense>
       </div>
 
       {/* Row 4: Interactive Map */}
       <div style={{ marginBottom: '1.5rem' }}>
-        <Suspense fallback={<ComponentSkeleton height="360px" label="Memuat Peta Interaktif Indonesia..." />}>
+        <Suspense fallback={<ComponentSkeleton height="360px" label="Memuat peta…" />}>
           <IndonesiaMap
             currentLocation={location}
             earthquakes={recentEarthquakes}

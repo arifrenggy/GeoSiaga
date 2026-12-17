@@ -34,6 +34,9 @@ export function UvCard({ uvIndex, loading, meta }) {
       <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginTop: '0.85rem', margin: 0, paddingTop: '0.85rem', borderTop: 'var(--border-thick)', fontWeight: '500' }}>
         {uvInfo.advice}
       </p>
+      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.45rem 0 0 0', fontWeight: '600' }}>
+        UV = sinar matahari yang bisa membakar kulit. Makin besar angkanya, makin kuat.
+      </p>
       <DataSourceBadge meta={meta} source="Open-Meteo (cuaca)" />
     </div>
   );

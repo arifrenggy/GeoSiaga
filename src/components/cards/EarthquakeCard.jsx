@@ -23,7 +23,7 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           </div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0 }}>{t.quakeTitle}</h3>
         </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '500' }}>Data gempa terkini belum berhasil dimuat. Ini bukan berarti tidak ada gempa — coba muat ulang.</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '500' }}>Data gempa belum berhasil dimuat. Ini bukan berarti tidak ada gempa. Coba muat ulang.</p>
         <DataSourceBadge meta={recentQuakes?.meta} source="BMKG + USGS + EMSC" />
       </div>
     );
@@ -65,7 +65,7 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           letterSpacing: '-0.04em'
         }}>
           {earthquake.magnitude}
-          <span style={{ fontSize: '1.2rem', fontWeight: '700', marginLeft: '4px' }}>SR</span>
+          <span style={{ fontSize: '1.2rem', fontWeight: '700', marginLeft: '4px' }}>M</span>
         </div>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.775rem', color: 'var(--text-muted)', fontWeight: '600' }}>
@@ -74,6 +74,9 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           </div>
           <div style={{ fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-main)', marginTop: '0.2rem' }}>
             {t.depth}: {earthquake.depth}
+          </div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '600', marginTop: '0.15rem' }}>
+            M = magnitudo, kekuatan gempa di sumbernya.
           </div>
         </div>
       </div>
@@ -122,19 +125,19 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
             ) : null}
             {estimate ? (
               <div>
-                Perkiraan guncangan di {location.name}: <strong>{formatMmiEstimate(estimate)}</strong>.
-                Guncangan nyata bisa berbeda tergantung kondisi tanah dan bangunan.
+                Guncangan di {location.name} diperkirakan <strong>{formatMmiEstimate(estimate)}</strong> (MMI = skala guncangan yang terasa).
+                Tanah dan bangunan bisa membuat rasanya beda.
               </div>
             ) : (
               <div>
-                Perkiraan guncangan di {location.name} tidak dapat dihitung karena data
-                kedalaman atau jarak tidak tersedia — GeoSiaga tidak mengarang angka
+                Guncangan di {location.name} belum bisa diperkirakan: data kedalaman
+                atau jarak tidak ada. GeoSiaga tidak mengarang angka
                 ({MMI_ESTIMATE_LABEL}).
               </div>
             )}
             {earthquake.dirasakan && earthquake.dirasakan !== '-' ? (
               <div>
-                Dirasakan menurut laporan BMKG: <strong>{earthquake.dirasakan}</strong> (data resmi BMKG).
+                Laporan dirasakan BMKG: <strong>{earthquake.dirasakan}</strong> (resmi BMKG).
               </div>
             ) : null}
           </div>
@@ -147,22 +150,22 @@ export function EarthquakeCard({ earthquake, recentQuakes = [], onFocusQuake, lo
           <a href={earthquake.shakemap} target="_blank" rel="noreferrer">
             <img
               src={earthquake.shakemap}
-              alt={`Peta guncangan (shakemap) BMKG untuk gempa M ${earthquake.magnitude} di ${earthquake.wilayah}`}
+              alt={`Peta guncangan resmi BMKG untuk gempa M ${earthquake.magnitude} di ${earthquake.wilayah}`}
               loading="lazy"
               onError={() => setShakemapFailed(true)}
               style={{ width: '100%', borderRadius: 'var(--radius-md)', border: 'var(--border-thick)', display: 'block' }}
             />
           </a>
           <figcaption style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '600', marginTop: '0.4rem', lineHeight: 1.45 }}>
-            Peta guncangan (shakemap) resmi BMKG untuk gempa ini ({earthquake.date} - {earthquake.time}).
-            Sumber: BMKG. Ketuk gambar untuk ukuran penuh.
+            Peta guncangan resmi BMKG, {earthquake.date} {earthquake.time}.
+            Sumber: BMKG. Ketuk untuk ukuran penuh.
           </figcaption>
         </figure>
       ) : (
         <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', margin: '0 0 1rem 0', lineHeight: 1.5 }}>
           {shakemapFailed
-            ? 'Gambar shakemap BMKG gagal dimuat (jaringan). Ini bukan berarti guncangannya ringan — periksa laporan resmi BMKG.'
-            : 'Shakemap BMKG tidak tersedia pada umpan untuk gempa ini.'}
+            ? 'Peta guncangan BMKG gagal dimuat. Ini bukan berarti guncangannya ringan. Cek laporan resmi BMKG.'
+            : 'Peta guncangan BMKG tidak ada di data gempa ini.'}
         </p>
       )}
 

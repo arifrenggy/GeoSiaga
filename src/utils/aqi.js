@@ -1,10 +1,10 @@
 export const AQI_LEVELS = [
-  { max: 50, label: 'Baik', color: '#2ea043', bg: 'rgba(46, 160, 67, 0.12)', advice: 'Kualitas udara sangat baik. Ideal untuk seluruh aktivitas luar ruangan.' },
-  { max: 100, label: 'Sedang', color: '#d29922', bg: 'rgba(210, 153, 34, 0.12)', advice: 'Kualitas udara dapat diterima. Kelompok sangat sensitif perlu berhati-hati.' },
-  { max: 150, label: 'Tidak Sehat (Sensitif)', color: '#db6d28', bg: 'rgba(219, 109, 40, 0.12)', advice: 'Kelompok rentan (anak, lansia, asma) sebaiknya mengurangi aktivitas fisik di luar.' },
-  { max: 200, label: 'Tidak Sehat', color: '#f85149', bg: 'rgba(248, 81, 73, 0.12)', advice: 'Semua orang berisiko mengalami gangguan pernapasan. Gunakan masker saat di luar.' },
-  { max: 300, label: 'Sangat Tidak Sehat', color: '#a371f7', bg: 'rgba(163, 113, 247, 0.12)', advice: 'Peringatan bahaya kesehatan. Hindari aktivitas luar ruangan sama sekali.' },
-  { max: 500, label: 'Berbahaya', color: '#8b0000', bg: 'rgba(139, 0, 0, 0.15)', advice: 'Kondisi darurat kesehatan! Wajib berada di dalam ruangan dan nyalakan penjernih udara.' }
+  { max: 50, label: 'Baik', color: '#2ea043', bg: 'rgba(46, 160, 67, 0.12)', advice: 'Udara bersih. Aman beraktivitas di luar.' },
+  { max: 100, label: 'Sedang', color: '#d29922', bg: 'rgba(210, 153, 34, 0.12)', advice: 'Umumnya aman. Yang sangat sensitif, hati-hati saja.' },
+  { max: 150, label: 'Tidak Sehat (Sensitif)', color: '#db6d28', bg: 'rgba(219, 109, 40, 0.12)', advice: 'Anak, lansia, dan penderita asma: kurangi aktivitas berat di luar.' },
+  { max: 200, label: 'Tidak Sehat', color: '#f85149', bg: 'rgba(248, 81, 73, 0.12)', advice: 'Semua orang bisa terganggu napasnya. Pakai masker di luar.' },
+  { max: 300, label: 'Sangat Tidak Sehat', color: '#a371f7', bg: 'rgba(163, 113, 247, 0.12)', advice: 'Udara berbahaya bagi kesehatan. Hindari aktivitas di luar.' },
+  { max: 500, label: 'Berbahaya', color: '#8b0000', bg: 'rgba(139, 0, 0, 0.15)', advice: 'Tetap di dalam ruangan. Nyalakan penjernih udara bila ada.' }
 ];
 
 export function getAqiInfo(aqi) {
@@ -23,7 +23,7 @@ export function getAqiInfo(aqi) {
     label: 'Berbahaya',
     color: '#8b0000',
     bg: 'rgba(139, 0, 0, 0.15)',
-    advice: 'Kondisi darurat kesehatan! Wajib berada di dalam ruangan.'
+    advice: 'Tetap di dalam ruangan.'
   };
 }
 
@@ -32,37 +32,37 @@ export function getUvInfo(uvIndex) {
   if (val <= 2) {
     return {
       value: val,
-      label: 'Rendah (Aman)',
+      label: 'Rendah',
       color: '#10b981',
-      advice: 'Tingkat bahaya sangat rendah. Aman beraktivitas di luar ruangan.'
+      advice: 'Sinar UV (matahari) lemah. Aman di luar.'
     };
   } else if (val <= 5) {
     return {
       value: val,
-      label: 'Sedang (Waspada)',
+      label: 'Sedang',
       color: '#eab308',
-      advice: 'Gunakan tabir surya SPF 30+ dan kacamata hitam jika berada di bawah terik matahari.'
+      advice: 'Bila lama di luar, pakai tabir surya SPF 30+ dan kacamata hitam.'
     };
   } else if (val <= 7) {
     return {
       value: val,
-      label: 'Tinggi (Bahaya)',
+      label: 'Tinggi',
       color: '#f97316',
-      advice: 'Kurangi waktu di bawah sinar matahari antara pukul 10.00 hingga 16.00 waktu setempat.'
+      advice: 'Kurangi berada di bawah matahari pukul 10.00–16.00.'
     };
   } else if (val <= 10) {
     return {
       value: val,
-      label: 'Sangat Tinggi',
+      label: 'Sangat tinggi',
       color: '#ef4444',
-      advice: 'Risiko kerusakan kulit & mata sangat tinggi. Gunakan pelindung maksimal (topi, payung, sunscreen).'
+      advice: 'Kulit dan mata mudah rusak. Pakai topi, payung, dan tabir surya.'
     };
   }
   return {
     value: val,
-    label: 'Ekstrem (Sangat Berbahaya)',
+    label: 'Ekstrem',
     color: '#8b5cf6',
-    advice: 'Bahaya paparan radiasi matahari ekstrem! Hindari kontak langsung sinar matahari.'
+    advice: 'Sinar UV sangat kuat. Hindari matahari langsung.'
   };
 }
 

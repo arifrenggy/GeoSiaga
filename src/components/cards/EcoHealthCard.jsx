@@ -69,7 +69,7 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
       <div className="flat-card" style={{ padding: '1.75rem', marginBottom: '1.5rem' }}>
         <h2 style={{ fontSize: '1.1rem', fontWeight: '800', margin: '0 0 0.4rem 0', color: 'var(--text-main)' }}>{t.ecoTitle}</h2>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, fontWeight: '500' }}>
-          Skor belum dapat dihitung karena data cuaca atau kualitas udara belum berhasil dimuat.
+          Skor belum bisa dihitung. Data cuaca atau udara belum berhasil dimuat.
         </p>
         <DataSourceBadge meta={meta} />
       </div>
@@ -183,7 +183,7 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
                 <Footprints size={16} strokeWidth={2.5} />
               </div>
               <div style={{ minWidth: 0 }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>Jogging</span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>Lari santai</span>
                 <strong style={{ fontSize: '0.825rem', color: 'var(--text-main)', fontWeight: '800' }}>
                   {health.activities.jogging.status}
                 </strong>
@@ -219,7 +219,7 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
                 <Wind size={16} strokeWidth={2.5} />
               </div>
               <div style={{ minWidth: 0 }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>Ventilasi</span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', fontWeight: '600' }}>Jendela rumah</span>
                 <strong style={{ fontSize: '0.825rem', color: 'var(--text-main)', fontWeight: '800' }}>
                   {health.activities.ventilation.status}
                 </strong>
@@ -231,15 +231,15 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
 
         <details>
           <summary style={{ cursor: 'pointer', fontSize: '0.8rem', fontWeight: '800', color: 'var(--color-primary)' }}>
-            Kenapa skornya {health.score}? Komponen terlemah: {health.worstComponent.label} ({health.worstComponent.score}/100)
+            Kenapa skornya {health.score}? Bagian terlemah: {health.worstComponent.label} ({health.worstComponent.score}/100)
           </summary>
           <ul style={{ margin: '0.6rem 0 0 0', paddingLeft: '1.1rem', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', lineHeight: 1.6 }}>
             {health.components.map((c) => (
-              <li key={c.key}>{c.label}: {c.score}/100 (bobot {Math.round(c.weight * 100)}%, {c.detail})</li>
+              <li key={c.key}>{c.label}: {c.score}/100 (pengaruh {Math.round(c.weight * 100)}%, {c.detail})</li>
             ))}
-            <li>Komponen kualitas udara memakai US AQI dari Open-Meteo (model Copernicus), bukan ISPU Indonesia.</li>
-            <li>Skor Eco-Health adalah skor perkiraan GeoSiaga, bukan indeks kesehatan resmi.</li>
-            <li>PM2.5 dipakai untuk estimasi ekuivalensi rokok pasif harian, bukan bobot skor.</li>
+            <li>Udara memakai US AQI Open-Meteo (model Copernicus), bukan ISPU Indonesia.</li>
+            <li>Skor Eco-Health perkiraan GeoSiaga, bukan indeks resmi.</li>
+            <li>PM2.5 (debu halus) hanya untuk perkiraan rokok pasif, tidak masuk skor.</li>
           </ul>
         </details>
 
@@ -252,12 +252,12 @@ export function EcoHealthCard({ aqiData, weatherData, loading, location }) {
             style={{ minHeight: '36px', padding: '0.4rem 0.85rem', fontSize: '0.8rem', fontWeight: '800' }}
           >
             <TrendingUp size={15} strokeWidth={2.5} />
-            <span>Tren Eco-Health 7 hari (perangkat ini)</span>
+            <span>Tren Eco-Health 7 hari di perangkat ini</span>
             {showTrend ? <ChevronUp size={15} strokeWidth={2.5} /> : <ChevronDown size={15} strokeWidth={2.5} />}
           </button>
           {showTrend ? (
             <div style={{ marginTop: '0.85rem' }}>
-              <Suspense fallback={<p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', margin: 0 }}>Memuat grafik tren…</p>}>
+              <Suspense fallback={<p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600', margin: 0 }}>Memuat grafik…</p>}>
                 <EcoTrendChart series={trendSeries} locationName={location?.name || ''} />
               </Suspense>
             </div>

@@ -100,7 +100,7 @@ export function formatBmkgPayload(payload, adm4, now = new Date()) {
   if (!slot || !Number.isFinite(Number(slot.t))) return null;
   return {
     available: true,
-    source: 'BMKG (prakiraan cuaca per kelurahan/desa)',
+    source: 'BMKG (prakiraan per desa/kelurahan)',
     adm4,
     location: {
       desa: lokasi.desa || null,
@@ -164,7 +164,7 @@ export default async function handler(request) {
     });
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return json({ available: false, error: 'Metode tidak didukung' }, 405);
+    return json({ available: false, error: 'Cara akses tidak didukung' }, 405);
   }
 
   const { searchParams } = new URL(request.url);
@@ -180,7 +180,7 @@ export default async function handler(request) {
   const hasAdm4 = /^\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(adm4Param);
   if (!hasAdm4 && !hasCoords) {
     return json(
-      { available: false, error: 'Koordinat tidak valid atau di luar wilayah Indonesia; data BMKG tidak ditampilkan.' },
+      { available: false, error: 'Titik tidak valid/di luar Indonesia. Prakiraan BMKG tidak ditampilkan.' },
       400
     );
   }
@@ -199,9 +199,9 @@ export default async function handler(request) {
       if (!adm4) {
         return json({
           available: false,
-          source: 'BMKG (prakiraan cuaca per kelurahan/desa)',
+          source: 'BMKG (prakiraan per desa/kelurahan)',
           error:
-            'Kelurahan/desa pada titik ini belum terpetakan ke kode wilayah BMKG, jadi prakiraan BMKG tidak ditampilkan agar tidak salah wilayah.'
+            'Desa/kelurahan di titik ini belum terdaftar di BMKG. Prakiraan tidak ditampilkan agar tidak salah daerah.'
         });
       }
     }
@@ -216,9 +216,9 @@ export default async function handler(request) {
     if (!body) {
       return json({
         available: false,
-        source: 'BMKG (prakiraan cuaca per kelurahan/desa)',
+        source: 'BMKG (prakiraan per desa/kelurahan)',
         adm4,
-        error: 'BMKG tidak mengembalikan slot prakiraan untuk wilayah ini.'
+        error: 'BMKG belum punya prakiraan untuk daerah ini.'
       });
     }
     cache.set(cacheKey, { at: Date.now(), body });
@@ -227,8 +227,8 @@ export default async function handler(request) {
     return json(
       {
         available: false,
-        source: 'BMKG (prakiraan cuaca per kelurahan/desa)',
-        error: `Prakiraan BMKG belum bisa dimuat (${error.message}).`
+        source: 'BMKG (prakiraan per desa/kelurahan)',
+        error: 'Prakiraan BMKG belum bisa dimuat. Coba lagi nanti.'
       },
       502
     );

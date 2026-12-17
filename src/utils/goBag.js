@@ -16,19 +16,19 @@ export const GO_BAG_LABEL_MAX = 80;
 
 const DEFAULT_ITEMS = [
   { id: 'air-minum', label: 'Air minum botol', note: 'Cukup untuk beberapa hari per orang' },
-  { id: 'makanan', label: 'Makanan siap saji & camilan berenergi', note: 'Tidak perlu dimasak, perhatikan tanggal kedaluwarsa' },
-  { id: 'obat-p3k', label: 'Obat pribadi & P3K dasar', note: 'Termasuk obat rutin anggota keluarga' },
-  { id: 'dokumen', label: 'Salinan dokumen penting', note: 'KTP, KK, dan dokumen lain dalam plastik kedap air' },
+  { id: 'makanan', label: 'Makanan siap makan', note: 'Tidak perlu dimasak; cek tanggal kedaluwarsa' },
+  { id: 'obat-p3k', label: 'Obat & P3K', note: 'Termasuk obat rutin keluarga' },
+  { id: 'dokumen', label: 'Salinan dokumen penting', note: 'KTP, KK, dll. dalam plastik anti-air' },
   { id: 'senter', label: 'Senter + baterai cadangan', note: '' },
-  { id: 'powerbank', label: 'Powerbank & kabel pengisi', note: 'Pastikan terisi penuh, periksa berkala' },
-  { id: 'pakaian', label: 'Pakaian ganti & selimut tipis', note: 'Dalam kantong kedap air bila bisa' },
-  { id: 'uang-tunai', label: 'Uang tunai pecahan kecil', note: 'ATM/QRIS bisa tidak berfungsi saat darurat' },
+  { id: 'powerbank', label: 'Powerbank & kabel', note: 'Isi penuh, periksa berkala' },
+  { id: 'pakaian', label: 'Pakaian ganti & selimut tipis', note: 'Dalam kantong anti-air bila bisa' },
+  { id: 'uang-tunai', label: 'Uang tunai pecahan kecil', note: 'ATM/QRIS bisa mati saat darurat' },
   { id: 'peluit', label: 'Peluit', note: 'Untuk memberi tanda bila terjebak' },
-  { id: 'masker', label: 'Masker', note: 'N95/KN95 bila ada, untuk debu dan asap' },
+  { id: 'masker', label: 'Masker', note: 'N95/KN95 bila ada, untuk debu/asap' },
   { id: 'perlengkapan-mandi', label: 'Perlengkapan mandi & handuk kecil', note: '' },
-  { id: 'jas-hujan', label: 'Jas hujan & kantong plastik', note: 'Kantong plastik juga untuk melindungi barang dari air' },
-  { id: 'radio', label: 'Radio portabel', note: 'Untuk memantau informasi saat jaringan seluler terganggu' },
-  { id: 'kebutuhan-khusus', label: 'Kebutuhan bayi / lansia / hewan peliharaan', note: 'Hapus item ini bila tidak diperlukan' }
+  { id: 'jas-hujan', label: 'Jas hujan & kantong plastik', note: 'Plastik juga untuk melindungi barang dari air' },
+  { id: 'radio', label: 'Radio portabel', note: 'Untuk dengar info saat sinyal HP terganggu' },
+  { id: 'kebutuhan-khusus', label: 'Kebutuhan bayi/lansia/hewan', note: 'Hapus bila tidak perlu' }
 ];
 
 /** Salinan baru daftar bawaan (semua belum tercentang). */
@@ -99,12 +99,12 @@ function generateItemId(items) {
 export function addGoBagItem(items, label, { id } = {}) {
   const current = normalizeGoBagItems(items) || [];
   const clean = cleanLabel(label);
-  if (!clean) return { ok: false, reason: 'empty', message: 'Nama item tidak boleh kosong.', items: current };
+  if (!clean) return { ok: false, reason: 'empty', message: 'Nama barang tidak boleh kosong.', items: current };
   if (clean.length > GO_BAG_LABEL_MAX) {
     return {
       ok: false,
       reason: 'too-long',
-      message: `Nama item maksimal ${GO_BAG_LABEL_MAX} karakter.`,
+      message: `Nama barang maks ${GO_BAG_LABEL_MAX} huruf.`,
       items: current
     };
   }
@@ -112,7 +112,7 @@ export function addGoBagItem(items, label, { id } = {}) {
     return {
       ok: false,
       reason: 'full',
-      message: `Checklist sudah berisi ${GO_BAG_MAX_ITEMS} item (batas maksimum). Hapus item lain dulu.`,
+      message: `Daftar sudah ${GO_BAG_MAX_ITEMS} barang (maks). Hapus satu dulu.`,
       items: current
     };
   }
@@ -120,7 +120,7 @@ export function addGoBagItem(items, label, { id } = {}) {
     return {
       ok: false,
       reason: 'duplicate',
-      message: `Item "${clean}" sudah ada di checklist.`,
+      message: `"${clean}" sudah ada di daftar.`,
       items: current
     };
   }

@@ -36,7 +36,7 @@ const CATEGORIES = [
     official: 'Sedang',
     color: '#eab308',
     textColor: '#422006',
-    sentence: 'sedang, umumnya aman untuk aktivitas luar; kelompok sangat sensitif tetap berhati-hati'
+    sentence: 'sedang, umumnya aman di luar; yang sangat sensitif hati-hati saja'
   },
   {
     max: 150,
@@ -45,7 +45,7 @@ const CATEGORIES = [
     official: 'Tidak sehat bagi kelompok sensitif',
     color: '#ea580c',
     textColor: '#ffffff',
-    sentence: 'kurang sehat bagi kelompok sensitif; anak, lansia, dan penderita asma sebaiknya mengurangi aktivitas luar yang berat'
+    sentence: 'kurang sehat bagi kelompok sensitif; anak, lansia, dan penderita asma kurangi aktivitas berat di luar'
   },
   {
     max: 200,
@@ -63,7 +63,7 @@ const CATEGORIES = [
     official: 'Sangat tidak sehat',
     color: '#9333ea',
     textColor: '#ffffff',
-    sentence: 'sangat tidak sehat; hindari aktivitas luar sebisa mungkin dan pakai masker bila harus keluar'
+    sentence: 'sangat tidak sehat; hindari aktivitas luar, pakai masker bila harus keluar'
   },
   {
     max: Infinity,
@@ -92,7 +92,7 @@ export function plainAirSentence({ aqi, locationName = '', stale = false } = {})
   const where = place ? `Udara ${place}` : 'Udara di lokasi ini';
   const category = stale ? null : airCategory(aqi);
   if (!category) {
-    return `${where} hari ini belum dapat dinilai karena data kualitas udara terbaru belum tersedia.`;
+    return `${where} hari ini belum dapat dinilai. Data udara terbaru belum tersedia.`;
   }
   return `${where} hari ini ${category.sentence}.`;
 }
@@ -156,14 +156,14 @@ export function dailyAirStrip(hourly, todayKey, days = AIR_TREND_DAYS) {
 export function airTrendSummary(strip) {
   const available = (strip || []).filter((day) => day && Number.isFinite(day.aqi));
   if (available.length < 4) {
-    return 'Belum cukup data untuk menyimpulkan udara membaik atau memburuk minggu ini.';
+    return 'Belum cukup data untuk menilai udara membaik atau memburuk minggu ini.';
   }
   const half = Math.floor(available.length / 2);
   const earlier = available.slice(0, half);
   const recent = available.slice(available.length - half);
   const mean = (days) => days.reduce((sum, day) => sum + day.aqi, 0) / days.length;
   const diff = mean(recent) - mean(earlier);
-  if (diff <= -10) return 'Beberapa hari terakhir udara lebih bersih daripada awal minggu ini.';
-  if (diff >= 10) return 'Beberapa hari terakhir udara lebih kotor daripada awal minggu ini.';
-  return 'Udara minggu ini mirip-mirip saja dari hari ke hari.';
+  if (diff <= -10) return 'Beberapa hari ini udara lebih bersih daripada awal minggu.';
+  if (diff >= 10) return 'Beberapa hari ini udara lebih kotor daripada awal minggu.';
+  return 'Udara minggu ini mirip-mirip saja tiap hari.';
 }

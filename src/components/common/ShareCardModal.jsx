@@ -86,26 +86,26 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
 
   const hazeStatusText = !hazeKnown
     ? 'Status asap belum tersedia'
-    : isHazeActive ? '⚠️ Terpapar Asap Karhutla' : '🟢 Tidak terdeteksi kabut asap';
+    : isHazeActive ? '⚠️ Terpapar Asap Karhutla' : '🟢 Tidak ada kabut asap terdeteksi';
   const quakeText = latestEarthquake ? `• Gempa Terkini: M ${latestEarthquake.magnitude} (${latestEarthquake.wilayah})\n` : '• Gempa Terkini: belum tersedia\n';
   const cigsCount = health ? (health.cigs ?? health.cigarettesEquivalent ?? null) : null;
   const shareText = [
-    `📍 Laporan Lingkungan & Cuaca: ${locationName}`,
+    `📍 Cuaca & Lingkungan: ${locationName}`,
     `🕐 ${dateFormatted}`,
     `ℹ️ ${sumberWaktu}`,
     aqi === null
       ? '🌱 Kualitas Udara: US AQI belum tersedia'
       : `🌱 Kualitas Udara: US AQI ${aqi} (${aqiInfo.label})`,
     health
-      ? `🌿 Skor Eco-Health (perkiraan GeoSiaga): ${health.score}/100 (${health?.category || 'Belum tersedia'})`
-      : '🌿 Skor Eco-Health: belum tersedia',
+      ? `🌿 Skor lingkungan (perkiraan GeoSiaga, bukan indeks resmi): ${health.score}/100 (${health?.category || 'Belum tersedia'})`
+      : '🌿 Skor lingkungan: belum tersedia',
     cigsCount === null
       ? '🚬 Paparan Rokok: belum tersedia'
       : `🚬 Paparan Rokok: ${cigsCount} btg/hari`,
     temp === null
       ? '🌡️ Cuaca: belum tersedia'
       : `🌡️ Cuaca: ${temp}°C • ${weatherVisual.label}`,
-    `⚠️ Status Asap: ${hazeStatusText} (deteksi titik panas ${windowDays} hari terakhir)`,
+    `⚠️ Asap: ${hazeStatusText} (titik panas ${windowDays} hari terakhir)`,
     quakeText.trimEnd(),
     '',
     'Pantau selengkapnya di GeoSiaga: https://geosiaga-app.arifrenggy.site'
@@ -214,7 +214,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
 
       ctx.fillStyle = '#64748B';
       ctx.font = '700 30px "Outfit", sans-serif';
-      ctx.fillText('Laporan Lingkungan & Cuaca', 230, 185);
+      ctx.fillText('Cuaca & Lingkungan', 230, 185);
 
       // Location Hero Card
       drawCard(80, 225, 920, 220, '#FFFFFF', '#E2E8F0');
@@ -270,8 +270,8 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
       ctx.font = '600 26px "Outfit", sans-serif';
       const cigsVal = health ? (health.cigs ?? health.cigarettesEquivalent ?? null) : null;
       const cigsNote = cigsVal === null
-        ? 'Paparan PM2.5 belum tersedia'
-        : `Setara ${cigsVal} batang rokok/hari (Paparan PM2.5)`;
+        ? 'Debu halus PM2.5: belum tersedia'
+        : `Setara ${cigsVal} batang rokok/hari (debu PM2.5)`;
       drawWrappedText(cigsNote, 120, 700, 840, 34, 1);
 
       // Grid: AQI & Weather Cards
@@ -343,7 +343,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
       // Kabut Asap Badge
       const hazeBadgeBg = !hazeKnown ? '#F1F5F9' : isHazeActive ? '#FEE2E2' : '#ECFDF5';
       const hazeBadgeColor = !hazeKnown ? '#64748B' : isHazeActive ? '#DC2626' : '#059669';
-      const hazeBadgeText = !hazeKnown ? 'Status Asap: Belum Tersedia' : isHazeActive ? 'TERPAPAR KABUT ASAP' : 'Tidak Terdeteksi Kabut Asap';
+      const hazeBadgeText = !hazeKnown ? 'Asap: Belum Tersedia' : isHazeActive ? 'TERPAPAR KABUT ASAP' : 'Tidak Ada Kabut Asap';
 
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(410, 1200, 470, 52, 14);
@@ -359,24 +359,24 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
       ctx.fillStyle = isHazeActive ? '#DC2626' : '#334155';
       ctx.font = isHazeActive ? '700 22px "Outfit", sans-serif' : '600 22px "Outfit", sans-serif';
       if (!hazeKnown) {
-        drawWrappedText(`Status kabut asap belum dapat dipastikan karena data satelit atau kualitas udara belum tersedia. Deteksi titik panas ${windowDays} hari terakhir.`, 120, 1290, 840, 32, 2);
+        drawWrappedText(`Kabut asap belum bisa dipastikan: data satelit/udara belum ada. Titik panas ${windowDays} hari terakhir.`, 120, 1290, 840, 32, 2);
       } else if (isHazeActive) {
-        const hazeWarnText = `Peringatan: Terdeteksi paparan kabut asap (${nearestFire ? `${nearestFire.distanceKm} km dari ${nearestLabel}` : 'partikel asap karhutla'}). Gunakan masker N95 / KN95.`;
+        const hazeWarnText = `Ada kabut asap (${nearestFire ? `${nearestFire.distanceKm} km dari ${nearestLabel}` : 'asap karhutla'}). Pakai masker N95/KN95.`;
         drawWrappedText(hazeWarnText, 120, 1290, 840, 32, 2);
       } else {
-        const hazeSafeText = `Tidak terdeteksi kabut asap kebakaran hutan dalam jarak dekat (deteksi ${windowDays} hari terakhir).`;
+        const hazeSafeText = `Tidak ada kabut asap terdeteksi di dekat sini (${windowDays} hari terakhir).`;
         drawWrappedText(hazeSafeText, 120, 1290, 840, 32, 2);
       }
 
       ctx.fillStyle = '#64748B';
       ctx.font = '600 21px "Outfit", sans-serif';
       if (!karhutlaTersedia) {
-        drawWrappedText(`Data titik panas belum tersedia (deteksi ${windowDays} hari terakhir)`, 120, 1392, 840, 26, 1);
+        drawWrappedText(`Data titik panas belum ada (${windowDays} hari terakhir)`, 120, 1392, 840, 26, 1);
       } else if (nearestFire) {
-        const hotspotText = `Titik Panas Terdekat: ${nearestLabel} (${nearestFire.distanceKm} km) • ${firmsSatelliteLabel(nearestFire.satellite)} • ${firmsDetectionText(nearestFire)}`;
+        const hotspotText = `Titik panas terdekat: ${nearestLabel} (${nearestFire.distanceKm} km) • ${firmsSatelliteLabel(nearestFire.satellite)} • ${firmsDetectionText(nearestFire)}`;
         drawWrappedText(hotspotText, 120, 1392, 840, 26, 2);
       } else {
-        drawWrappedText(`Tidak terdeteksi titik panas dalam deteksi ${windowDays} hari terakhir`, 120, 1392, 840, 26, 1);
+        drawWrappedText(`Tidak ada titik panas terdeteksi ${windowDays} hari terakhir`, 120, 1392, 840, 26, 1);
       }
 
       // Seismic & Earthquake Warning Card
@@ -420,7 +420,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
 
         ctx.fillStyle = '#10B981';
         ctx.font = '800 24px "Outfit", sans-serif';
-        ctx.fillText('INFORMASI KESELAMATAN', 120, 1515);
+        ctx.fillText('GEMPA', 120, 1515);
 
         ctx.fillStyle = '#0F172A';
         ctx.font = '700 26px "Outfit", sans-serif';
@@ -428,7 +428,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
 
         ctx.fillStyle = '#64748B';
         ctx.font = '600 22px "Outfit", sans-serif';
-        ctx.fillText('Tetap pantau pembaruan berkala dari BMKG & GeoSiaga.', 120, 1635);
+        ctx.fillText('Pantau info resmi BMKG untuk kabar terbaru.', 120, 1635);
       }
 
       // Footer Attribution & Branding
@@ -441,7 +441,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
       ctx.font = '600 24px "Outfit", sans-serif';
       ctx.font = '600 22px "Outfit", sans-serif';
       ctx.fillText(sumberWaktu, 540, 1825);
-      if (metaGabungan.stale) ctx.fillText('Sebagian data adalah data lama — periksa aplikasi untuk kondisi terbaru.', 540, 1865);
+      if (metaGabungan.stale) ctx.fillText('Sebagian data sudah lama. Buka aplikasi untuk kondisi terbaru.', 540, 1865);
 
       ctx.textAlign = 'left';
 
@@ -529,7 +529,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Bagikan Kondisi Lingkungan"
+        aria-label="Bagikan kondisi"
         tabIndex={-1}
         className="flat-card"
         style={{
@@ -610,7 +610,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                   GeoSiaga
                 </h4>
                 <p style={{ fontSize: '0.75rem', color: '#64748B', margin: '2px 0 0 0', fontWeight: '700', fontFamily: 'Outfit, sans-serif' }}>
-                  Laporan Lingkungan & Cuaca
+                  Cuaca & Lingkungan
                 </p>
                 </div>
               </div>
@@ -633,7 +633,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                   <Calendar size={13} /> {dateFormatted}
                 </span>
                 <div style={{ fontSize: '0.68rem', color: metaGabungan.stale ? '#b45309' : '#64748B', fontWeight: '600', marginTop: '3px', fontFamily: 'Outfit, sans-serif' }}>
-                  {sumberWaktu}{metaGabungan.stale ? ' — sebagian data lama' : ''}
+                  {sumberWaktu}{metaGabungan.stale ? ' — sebagian data lama, cek aplikasi' : ''}
                 </div>
               </div>
 
@@ -676,7 +676,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                 </div>
 
                 <div style={{ fontSize: '0.725rem', fontWeight: '600', color: '#334155', fontFamily: 'Outfit, sans-serif', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                  <Cigarette size={14} color="#64748b" /> {cigsVal === null ? 'Paparan PM2.5 belum tersedia' : `Setara ${cigsVal} batang rokok/hari (Paparan PM2.5)`}
+                  <Cigarette size={14} color="#64748b" /> {cigsVal === null ? 'Debu halus PM2.5: belum tersedia' : `Setara ${cigsVal} batang rokok/hari (debu PM2.5)`}
                 </div>
               </div>
 
@@ -772,7 +772,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                     alignItems: 'center',
                     gap: '4px'
                   }}>
-                    {!hazeKnown ? <><AlertTriangle size={11} /> Status Asap: Belum Tersedia</> : isHazeActive ? <><AlertTriangle size={11} /> TERPAPAR KABUT ASAP</> : <><ShieldCheck size={11} /> Tidak Terdeteksi Kabut Asap</>}
+                    {!hazeKnown ? <><AlertTriangle size={11} /> Asap: Belum Tersedia</> : isHazeActive ? <><AlertTriangle size={11} /> TERPAPAR KABUT ASAP</> : <><ShieldCheck size={11} /> Tidak Ada Kabut Asap</>}
                   </span>
                 </div>
 
@@ -786,19 +786,19 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                   fontFamily: 'Outfit, sans-serif'
                 }}>
                   {!hazeKnown
-                    ? `Status kabut asap belum dapat dipastikan karena data satelit atau kualitas udara belum tersedia. Deteksi titik panas ${windowDays} hari terakhir.`
+                    ? `Kabut asap belum bisa dipastikan: data satelit/udara belum ada. Titik panas ${windowDays} hari terakhir.`
                     : isHazeActive
-                      ? `Peringatan: Terdeteksi paparan kabut asap (${nearestFire ? `${nearestFire.distanceKm} km dari ${nearestLabel}` : 'partikel asap karhutla'}). Gunakan masker N95 / KN95.`
-                      : `Tidak terdeteksi kabut asap kebakaran hutan dalam jarak dekat (deteksi ${windowDays} hari terakhir).`}
+                      ? `Ada kabut asap (${nearestFire ? `${nearestFire.distanceKm} km dari ${nearestLabel}` : 'asap karhutla'}). Pakai masker N95/KN95.`
+                      : `Tidak ada kabut asap terdeteksi di dekat sini (${windowDays} hari terakhir).`}
                 </div>
 
                 {/* Hotspot details */}
                 <div style={{ fontSize: '0.68rem', fontWeight: '600', color: '#64748B', fontFamily: 'Outfit, sans-serif' }}>
                   {!karhutlaTersedia
-                    ? `Data titik panas belum tersedia (deteksi ${windowDays} hari terakhir)`
+                    ? `Data titik panas belum ada (${windowDays} hari terakhir)`
                     : nearestFire
-                      ? `Titik Panas Terdekat: ${nearestLabel} (${nearestFire.distanceKm} km) • ${firmsSatelliteLabel(nearestFire.satellite)} • ${firmsDetectionText(nearestFire)}`
-                      : `Tidak terdeteksi titik panas dalam deteksi ${windowDays} hari terakhir`}
+                      ? `Titik panas terdekat: ${nearestLabel} (${nearestFire.distanceKm} km) • ${firmsSatelliteLabel(nearestFire.satellite)} • ${firmsDetectionText(nearestFire)}`
+                      : `Tidak ada titik panas terdeteksi ${windowDays} hari terakhir`}
                 </div>
               </div>
 
@@ -852,13 +852,13 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
                   marginBottom: '0.85rem'
                 }}>
                   <div style={{ fontSize: '0.675rem', fontWeight: '800', color: '#10B981', textTransform: 'uppercase', marginBottom: '0.2rem', fontFamily: 'Outfit, sans-serif' }}>
-                    INFORMASI KESELAMATAN
+                    GEMPA
                   </div>
                   <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#0F172A', fontFamily: 'Outfit, sans-serif' }}>
                     Data gempa terkini belum tersedia.
                   </div>
                   <div style={{ fontSize: '0.68rem', color: '#64748B', fontWeight: '600', fontFamily: 'Outfit, sans-serif' }}>
-                    Tetap pantau pembaruan berkala dari BMKG & GeoSiaga.
+                    Pantau info resmi BMKG untuk kabar terbaru.
                   </div>
                 </div>
               )}
@@ -896,7 +896,7 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
               }}
             >
               <Share2 size={18} strokeWidth={2.5} />
-              <span>{isGenerating ? 'Menyiapkan Gambar...' : t.shareBtn}</span>
+              <span>{isGenerating ? 'Menyiapkan gambar…' : t.shareBtn}</span>
             </button>
 
             {/* Secondary Actions: Simpan PNG & Salin Teks */}

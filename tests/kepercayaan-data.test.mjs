@@ -43,7 +43,7 @@ test('cache: get hanya segar, getStale memberi fallback bertanda stale', () => {
 test('metadata: stale, partial, dan belum terhubung dibedakan', () => {
   const now = Date.parse('2026-12-13T10:00:00Z');
   const segar = makeMeta({ source: 'BMKG', fetchedAt: '2026-12-13T09:55:00Z', timezone: 'Asia/Jakarta' });
-  assert.match(describeMeta(segar, now), /Sumber: BMKG • diperbarui 16\.55 WIB/);
+  assert.match(describeMeta(segar, now), /Sumber: BMKG • diambil 16\.55 WIB/);
   assert.equal(sourceStatus(segar).code, 'ok');
 
   const basi = makeMeta({ source: 'BMKG', fetchedAt: '2026-12-13T07:00:00Z', stale: true, error: 'gagal' });
@@ -51,7 +51,7 @@ test('metadata: stale, partial, dan belum terhubung dibedakan', () => {
   assert.equal(sourceStatus(basi).code, 'stale');
 
   const belum = makeMeta({ source: 'NASA FIRMS', error: 'gagal' });
-  assert.match(describeMeta(belum, now), /belum berhasil dimuat/);
+  assert.match(describeMeta(belum, now), /belum diambil/);
   assert.equal(sourceStatus(belum).code, 'error');
 
   const gabungan = combineMeta([segar, basi], 'BMKG + Open-Meteo');

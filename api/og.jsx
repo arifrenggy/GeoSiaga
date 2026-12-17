@@ -20,7 +20,7 @@ export default function handler(request) {
     };
     const aqiNumRaw = parseNumParam('aqi', 0, 999);
     const aqi = aqiNumRaw === null ? '--' : String(aqiNumRaw);
-    const aqiStatus = aqiNumRaw === null ? 'Belum tersedia' : aqiNumRaw > 300 ? 'Berbahaya' : aqiNumRaw > 200 ? 'Sangat Tidak Sehat' : aqiNumRaw > 150 ? 'Tidak Sehat' : aqiNumRaw > 100 ? 'Sensitif' : aqiNumRaw > 50 ? 'Sedang' : 'Baik';
+    const aqiStatus = aqiNumRaw === null ? 'Belum tersedia' : aqiNumRaw > 300 ? 'Berbahaya' : aqiNumRaw > 200 ? 'Sangat Tidak Sehat' : aqiNumRaw > 150 ? 'Tidak Sehat' : aqiNumRaw > 100 ? 'Tidak sehat (sensitif)' : aqiNumRaw > 50 ? 'Sedang' : 'Baik';
     const tempNum = parseNumParam('temp', -50, 60);
     const temp = tempNum === null ? '--' : String(tempNum);
     const weather = bersih(searchParams.get('weather'), 40) || 'Belum tersedia';
@@ -86,7 +86,7 @@ export default function handler(request) {
                   GeoSiaga
                 </span>
                 <span style={{ fontSize: '14px', color: '#94a3b8', fontWeight: '600' }}>
-                  Dashboard Pantauan Lingkungan & Bencana
+                  Cuaca, udara & peringatan bencana
                 </span>
               </div>
             </div>
@@ -160,7 +160,7 @@ export default function handler(request) {
                   fontWeight: '500',
                 }}
               >
-                Pantau US AQI, cuaca, gempa BMKG, erupsi PVMBG & titik panas karhutla
+                US AQI, cuaca, gempa BMKG, gunung api & titik api
               </p>
             </div>
 

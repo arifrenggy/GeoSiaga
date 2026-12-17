@@ -44,15 +44,15 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** Deskripsi singkat tiap tingkat MMI (ringkasan bahasa awam skala MMI). */
 export const MMI_DESCRIPTIONS = {
   1: 'tidak terasa',
-  2: 'samar terasa oleh sebagian orang saat diam',
-  3: 'terasa di dalam rumah, benda gantung bergoyang',
-  4: 'terasa jelas di dalam rumah, jendela/pintu bergetar',
-  5: 'terasa hampir semua orang, benda ringan bergeser',
-  6: 'terasa semua orang, perabot bergeser, plester bisa retak',
-  7: 'sulit berdiri, kerusakan ringan pada bangunan biasa',
-  8: 'kerusakan cukup berat pada bangunan biasa',
-  9: 'kerusakan berat, banyak bangunan rusak',
-  10: 'kerusakan sangat berat pada banyak bangunan'
+  2: 'samar-samar terasa saat diam',
+  3: 'terasa di dalam rumah; benda gantung bergoyang',
+  4: 'terasa jelas di dalam rumah; jendela dan pintu bergetar',
+  5: 'hampir semua orang merasa; benda ringan bergeser',
+  6: 'semua orang merasa; perabot bergeser, plester bisa retak',
+  7: 'sulit berdiri; bangunan biasa bisa rusak ringan',
+  8: 'bangunan biasa bisa rusak cukup berat',
+  9: 'banyak bangunan rusak berat',
+  10: 'banyak bangunan rusak sangat berat'
 };
 
 /**

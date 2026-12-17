@@ -32,7 +32,7 @@ export default function handler(request) {
 
   const city = escapeXml(rawCity);
   const aqiNum = parseParam('aqi', 0, 999);
-  const aqiStatus = aqiNum === null ? 'Belum tersedia' : aqiNum > 300 ? 'Berbahaya' : aqiNum > 200 ? 'Sangat Tidak Sehat' : aqiNum > 150 ? 'Tidak Sehat' : aqiNum > 100 ? 'Sensitif' : aqiNum > 50 ? 'Sedang' : 'Baik';
+  const aqiStatus = aqiNum === null ? 'Belum tersedia' : aqiNum > 300 ? 'Berbahaya' : aqiNum > 200 ? 'Sangat Tidak Sehat' : aqiNum > 150 ? 'Tidak Sehat' : aqiNum > 100 ? 'Tidak sehat untuk kelompok sensitif' : aqiNum > 50 ? 'Sedang' : 'Baik';
   const temp = parseParam('temp', -50, 60);
   const tempLabel = temp === null ? 'suhu belum tersedia' : `${temp}°C`;
   const aqiLabel = aqiNum === null ? 'US AQI belum tersedia' : `US AQI ${aqiNum} • ${aqiStatus}`;

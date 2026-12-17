@@ -33,12 +33,12 @@ export async function fetchWeatherData(lat, lon, forceRefresh = false) {
       headers: { Accept: 'application/json' },
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
     });
-    if (!res.ok) throw new Error(`Open-Meteo Weather status: ${res.status}`);
+    if (!res.ok) throw new Error(`Layanan cuaca Open-Meteo bermasalah (status ${res.status})`);
     const data = await res.json();
     const current = data?.current;
     // Respons 200 tanpa data inti bukan data nyata: jangan di-cache sebagai segar.
     if (!current || numOrNull(current.temperature_2m) === null) {
-      throw new Error('Open-Meteo tidak mengembalikan data cuaca saat ini');
+      throw new Error('Data cuaca Open-Meteo belum tersedia');
     }
 
     const timezone = data.timezone || timezoneForLongitude(safeLon);

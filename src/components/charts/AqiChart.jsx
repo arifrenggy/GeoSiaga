@@ -109,7 +109,7 @@ export function AqiChart({ hourlyData, timezone, current, locationName = '', eco
               <strong style={{ fontSize: '0.95rem', color: data.color, fontWeight: '900' }}>{data.aqi ?? '--'}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>PM2.5:</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>PM2.5 (debu halus):</span>
               <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800' }}>{data.pm25 ?? '--'} µg/m³</strong>
             </div>
           </div>
@@ -146,7 +146,7 @@ export function AqiChart({ hourlyData, timezone, current, locationName = '', eco
             Kualitas udara minggu ini
           </h3>
           <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-            Bahasa sederhana dari US AQI (Open-Meteo, model Copernicus) — bukan ISPU
+            Dari US AQI Open-Meteo (model Copernicus), bukan ISPU
           </span>
         </div>
       </div>
@@ -207,18 +207,18 @@ export function AqiChart({ hourlyData, timezone, current, locationName = '', eco
         {summary}
       </p>
       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', margin: '0.35rem 0 0 0', lineHeight: 1.45 }}>
-        Warna tiap hari dari rata-rata US AQI hari itu. “Kurang sehat” berarti tidak sehat bagi kelompok sensitif
-        (anak, lansia, asma). Hari abu-abu berarti datanya belum cukup, bukan berarti udaranya bersih.
+        Warna hari dari rata-rata US AQI hari itu. “Kurang sehat” = tidak sehat untuk anak,
+        lansia, dan penderita asma. Abu-abu = data belum cukup, bukan udara bersih.
       </p>
 
       {/* Angka detail kecil */}
       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600', margin: '0.85rem 0 0 0', lineHeight: 1.55 }}>
-        Detail: US AQI saat ini {currentAqi === null ? 'belum tersedia' : `${currentAqi} (${getAqiInfo(currentAqi).label})`}
-        {' • '}PM2.5 {currentPm25 === null ? 'belum tersedia' : `${currentPm25} µg/m³`}
-        {Number.isFinite(ecoScore) ? ` • Skor Eco-Health perkiraan GeoSiaga ${ecoScore}/100 (bukan indeks resmi)` : ''}
+        Sekarang: US AQI {currentAqi === null ? 'belum tersedia' : `${currentAqi} (${getAqiInfo(currentAqi).label})`}
+        {' • '}PM2.5 (debu halus) {currentPm25 === null ? 'belum tersedia' : `${currentPm25} µg/m³`}
+        {Number.isFinite(ecoScore) ? ` • Skor Eco-Health perkiraan GeoSiaga ${ecoScore}/100 (bukan resmi)` : ''}
         {' • '}Sumber Open-Meteo (model Copernicus), bukan ISPU
         {dataTime ? ` • data pukul ${dataTime}${timezone ? ` ${timezone}` : ''}` : ''}
-        {stale ? ' • data terakhir yang tersimpan, belum tentu keadaan sekarang' : ''}
+        {stale ? ' • data tersimpan terakhir, belum tentu keadaan sekarang' : ''}
       </p>
 
       {/* Grafik lama sebagai detail yang bisa dibuka */}
@@ -298,7 +298,7 @@ export function AqiChart({ hourlyData, timezone, current, locationName = '', eco
               <div style={{ padding: '0.55rem 0.75rem', backgroundColor: 'var(--bg-muted)', borderRadius: 'var(--radius-sm)', border: 'var(--border-thick)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                   <TrendingUp size={12} color="#ef4444" />
-                  <span style={{ fontSize: '0.675rem', fontWeight: '700', color: 'var(--text-muted)' }}>Puncak tertinggi</span>
+                  <span style={{ fontSize: '0.675rem', fontWeight: '700', color: 'var(--text-muted)' }}>Paling kotor</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
                   <strong style={{ fontSize: '1rem', fontWeight: '900', color: maxItem?.color || 'var(--text-main)' }}>
@@ -312,7 +312,7 @@ export function AqiChart({ hourlyData, timezone, current, locationName = '', eco
               <div style={{ padding: '0.55rem 0.75rem', backgroundColor: 'var(--bg-muted)', borderRadius: 'var(--radius-sm)', border: 'var(--border-thick)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                   <TrendingDown size={12} color="#10b981" />
-                  <span style={{ fontSize: '0.675rem', fontWeight: '700', color: 'var(--text-muted)' }}>Terendah / terbersih</span>
+                  <span style={{ fontSize: '0.675rem', fontWeight: '700', color: 'var(--text-muted)' }}>Paling bersih</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
                   <strong style={{ fontSize: '1rem', fontWeight: '900', color: minItem?.color || 'var(--text-main)' }}>
@@ -374,7 +374,7 @@ export function AqiChart({ hourlyData, timezone, current, locationName = '', eco
           </div>
         ) : (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: '600', marginTop: '1rem' }}>
-            Data per jam hari ini belum tersedia.
+            Data per jam hari ini belum ada.
           </p>
         )
       ) : null}

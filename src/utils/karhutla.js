@@ -6,36 +6,36 @@ import { calculateDistance } from './geo.js';
 export const FDRS_LEVELS = {
   UNKNOWN: {
     code: 'TIDAK_DIKETAHUI',
-    label: 'Tidak Diketahui',
-    desc: 'Data cuaca untuk estimasi kerawanan belum tersedia, jadi tingkat kerawanan belum dapat dinilai.',
+    label: 'Belum diketahui',
+    desc: 'Data cuaca belum ada, jadi rawan-tidaknya lahan belum bisa dinilai.',
     color: '#64748b',
     bg: '#f1f5f9'
   },
   LOW: {
     code: 'AMAN',
-    label: 'Aman / Rendah',
-    desc: 'Kondisi tanah & vegetasi basah/lembab. Sangat kecil kemungkinan terjadi kebakaran hutan & lahan.',
+    label: 'Rendah',
+    desc: 'Tanah dan tanaman basah. Kebakaran lahan sangat kecil kemungkinannya.',
     color: '#10b981',
     bg: '#ecfdf5'
   },
   MODERATE: {
     code: 'SEDANG',
-    label: 'Sedang / Waspada',
-    desc: 'Serasah dan alang-alang mulai mengering. Potensi kebakaran sedang jika ada pemicu api luar ruangan.',
+    label: 'Sedang',
+    desc: 'Daun kering dan alang-alang mulai kering. Api di luar bisa memicu kebakaran.',
     color: '#eab308',
     bg: '#fefce8'
   },
   HIGH: {
     code: 'TINGGI',
-    label: 'Tinggi / Rawan',
-    desc: 'Daun kering & semak belukar sangat mudah tersulut api. Api cepat membesar & sulit dipadamkan.',
+    label: 'Tinggi',
+    desc: 'Daun kering dan semak sangat mudah terbakar. Api cepat besar dan sulit dipadamkan.',
     color: '#f97316',
     bg: '#fff7ed'
   },
   EXTREME: {
     code: 'EKSTREM',
-    label: 'Sangat Rawan / Ekstrem',
-    desc: 'Lahan gambut & hutan sangat kering. Bahaya karhutla ekstrem, potensi kabut asap tebal meluas.',
+    label: 'Ekstrem',
+    desc: 'Lahan dan hutan sangat kering. Risiko kebakaran dan kabut asap tebal sangat tinggi.',
     color: '#ef4444',
     bg: '#fef2f2'
   }

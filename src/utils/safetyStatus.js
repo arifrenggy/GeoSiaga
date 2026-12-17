@@ -270,16 +270,16 @@ function guidanceForEarthquake(event) {
     !potensi.includes('belum diketahui');
   const lines = [
     'Jauhi bangunan retak, tiang, dan kaca. Lindungi kepala.',
-    'Periksa diri dan orang terdekat. Bila ada yang terluka parah, hubungi 112.'
+    'Cek diri dan orang terdekat. Ada yang luka parah? Hubungi 112.'
   ];
   if (tsunamiMentioned) {
     lines.unshift(
-      'Ada potensi tsunami: bergerak ke tempat tinggi atau jauh dari pantai sekarang, jangan menunggu sirene.'
+      'Tsunami mungkin terjadi. Ke tempat tinggi atau jauh dari pantai sekarang. Jangan tunggu sirene.'
     );
   } else if (potensi.includes('belum diketahui')) {
-    lines.unshift('Potensi tsunami belum diketahui. Bila di dekat pantai dan guncangan kuat/lama, segera ke tempat tinggi.');
+    lines.unshift('Belum diketahui ada tsunami atau tidak. Di dekat pantai dan guncangan kuat atau lama? Ke tempat tinggi sekarang.');
   }
-  lines.push('Ikuti arahan petugas dan informasi resmi BMKG/BPBD setempat.');
+  lines.push('Ikuti petugas dan info resmi BMKG/BPBD setempat.');
   return lines;
 }
 
@@ -305,7 +305,7 @@ export function buildEmergencySummary({ danger, earthquake, location, now = Date
       guidance: Array.isArray(danger.guidance) && danger.guidance.length
         ? danger.guidance
         : guidanceForEarthquake(danger.earthquake),
-      sourceLine: danger.sourceLine || 'Sumber kejadian: belum tersedia'
+      sourceLine: danger.sourceLine || 'Sumber kejadian belum tersedia.'
     };
   }
 
@@ -315,14 +315,14 @@ export function buildEmergencySummary({ danger, earthquake, location, now = Date
       hasEvent: false,
       kind: null,
       title: 'Status Keselamatan',
-      headline: 'Belum ada bahaya dekat yang terdeteksi dari data yang tersedia.',
+      headline: 'Tidak ada bahaya dekat terdeteksi dari data yang ada.',
       detail:
-        'Panel darurat hanya tampil bila ada bahaya dekat yang mengancam dari data nyata. Ini bukan berarti keadaan aman — periksa informasi resmi BMKG/BPBD, dan gunakan tombol status di bawah untuk memberi kabar.',
+        'Panel darurat hanya muncul bila ada bahaya dekat. Data kosong atau gagal bukan tanda aman. Cek info resmi BMKG/BPBD. Tombol di bawah untuk memberi kabar.',
       distanceKm: null,
       distanceText: '',
       mmiText: null,
       guidance: guidanceForEarthquake(null),
-      sourceLine: 'Sumber kejadian: belum ada bahaya dekat yang melewati ambang peringatan'
+      sourceLine: 'Sumber: belum ada bahaya dekat yang melewati batas peringatan.'
     };
   }
 
@@ -352,7 +352,7 @@ export function buildEmergencySummary({ danger, earthquake, location, now = Date
     hasEvent: true,
     kind: 'gempa',
     title: 'Peringatan gempa',
-    headline: `Gempa M ${Number(event.magnitude).toFixed(1).replace('.', ',')} — ${cleanText(event.wilayah, 160) || 'wilayah belum diketahui'}`,
+    headline: `Gempa M ${Number(event.magnitude).toFixed(1).replace('.', ',')} (M = kekuatan gempa) — ${cleanText(event.wilayah, 160) || 'wilayah belum diketahui'}`,
     detail: [
       event.depth ? `Kedalaman ${event.depth}` : null,
       ageText ? `terjadi ${ageText}` : null,
@@ -363,7 +363,7 @@ export function buildEmergencySummary({ danger, earthquake, location, now = Date
     distanceKm: distanceKm !== null && Number.isFinite(distanceKm) ? Math.round(distanceKm) : null,
     distanceText:
       distanceKm !== null && Number.isFinite(distanceKm)
-        ? `Sekitar ${Math.round(distanceKm)} km dari ${cleanText(location?.name, 80) || 'lokasi Anda'}`
+        ? `Sekitar ${Math.round(distanceKm)} km dari ${cleanText(location?.name, 80) || 'lokasi Anda'} (jarak perkiraan)`
         : 'Jarak dari lokasi Anda belum bisa dihitung.',
     mmiText: mmi ? formatMmiEstimate(mmi) : null,
     guidance: guidanceForEarthquake(event),
@@ -378,7 +378,7 @@ export function buildSafetyShareText({ entry, location, gpsLocation } = {}) {
   lines.push(
     statusLabel
       ? `Kabar dari GeoSiaga: ${statusLabel}.`
-      : 'Kabar dari GeoSiaga: saya membagikan lokasi saya untuk berjaga-jaga.'
+      : 'Kabar dari GeoSiaga: ini lokasi saya, untuk berjaga-jaga.'
   );
   const label = cleanText(entry?.locationLabel, 200) ||
     [cleanText(location?.detail || location?.name, 120), cleanText(location?.province, 80)]
@@ -388,23 +388,23 @@ export function buildSafetyShareText({ entry, location, gpsLocation } = {}) {
   const lat = Number(gpsLocation?.lat ?? entry?.lat);
   const lon = Number(gpsLocation?.lon ?? entry?.lon);
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
-    lines.push(`Titik lokasi: ${lat.toFixed(6)}, ${lon.toFixed(6)}`);
+    lines.push(`Titik GPS: ${lat.toFixed(6)}, ${lon.toFixed(6)}`);
     lines.push(
       `Peta: https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lon.toFixed(6)}#map=16/${lat.toFixed(6)}/${lon.toFixed(6)}`
     );
   } else {
-    lines.push('Titik GPS persis belum tersedia; nama wilayah di atas adalah lokasi yang saya pilih di GeoSiaga.');
+    lines.push('Titik GPS persis belum ada. Nama wilayah di atas adalah lokasi yang saya pilih di GeoSiaga.');
   }
   if (entry?.createdAt) {
     try {
       lines.push(
-        `Status dicatat pada ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.createdAt))}.`
+        `Status dicatat ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.createdAt))}.`
       );
     } catch {
       // abaikan format waktu yang gagal
     }
   }
-  lines.push('Mohon balas pesan ini bila sudah menerima. Terima kasih.');
+  lines.push('Tolong balas bila pesan ini sudah diterima. Terima kasih.');
   return lines.join('\n');
 }
 

@@ -22,7 +22,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
   // Web Iframe & Markdown Badge
   const cityParam = cityName ? `&city=${encodeURIComponent(cityName)}` : '';
   const iframeUrl = `${baseUrl}/?embed=true${cityParam}`;
-  const iframeCode = `<iframe src="${iframeUrl}" width="340" height="190" frameborder="0" style="border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.1);" title="GeoSiaga Live Widget - ${cityLabel}"></iframe>`;
+  const iframeCode = `<iframe src="${iframeUrl}" width="340" height="190" frameborder="0" style="border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.1);" title="Widget GeoSiaga - ${cityLabel}"></iframe>`;
   const badgeParams = new URLSearchParams();
   if (cityName) badgeParams.set('city', cityName);
   if (aqiVal !== null) badgeParams.set('aqi', String(aqiVal));
@@ -42,7 +42,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Pasang Widget Web GeoSiaga"
+        aria-label="Pasang widget GeoSiaga"
         tabIndex={-1}
         className="modal-content animate-scale-up"
         onClick={(e) => e.stopPropagation()}
@@ -67,10 +67,10 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-main)' }}>
-                Pasang Widget Web GeoSiaga
+                Pasang Widget GeoSiaga
               </h3>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Sematkan kartu kualitas udara & cuaca live di website, blog, atau GitHub README Anda
+                Tampilkan cuaca dan kualitas udara di website atau blog Anda
               </p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
         {/* Live Preview Box */}
         <div style={{ padding: '1rem', backgroundColor: 'var(--bg-muted)', borderRadius: 'var(--radius-md)', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Pratinjau Widget Live ({cityLabel})
+            Contoh tampilan ({cityLabel})
           </span>
 
           {/* Mini Card Preview */}
@@ -146,7 +146,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
           {/* Pratinjau Markdown / SVG Badge */}
           <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
             <span style={{ fontSize: '0.725rem', fontWeight: '700', color: 'var(--text-muted)' }}>
-              Pratinjau Markdown / SVG Badge:
+              Contoh badge:
             </span>
             <div
               style={{
@@ -179,7 +179,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
             <label style={{ fontSize: '0.775rem', fontWeight: '700', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Code2 size={14} color="var(--color-primary)" />
-              <span>1. HTML Iframe (Untuk WordPress, Web & Blog)</span>
+              <span>1. Kode iframe (website/blog)</span>
             </label>
             <button
               onClick={() => handleCopy(iframeCode, 'iframe')}
@@ -214,7 +214,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
             <label style={{ fontSize: '0.775rem', fontWeight: '700', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Globe size={14} color="var(--color-secondary)" />
-              <span>2. Markdown Badge (Untuk GitHub README / Notion)</span>
+              <span>2. Badge Markdown (GitHub/Notion)</span>
             </label>
             <button
               onClick={() => handleCopy(markdownBadge, 'markdown')}
@@ -243,7 +243,7 @@ export function EmbedWidgetModal({ isOpen, onClose, location, airQualityData, we
 
         {/* Footer info */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.5rem', borderTop: 'var(--border-thick)', fontSize: '0.725rem', color: 'var(--text-muted)' }}>
-          <span>Gratis • Data BMKG, PVMBG, NASA FIRMS & Open-Meteo</span>
+          <span>Data: BMKG, PVMBG, NASA FIRMS, Open-Meteo</span>
           <button onClick={onClose} className="flat-btn-primary" style={{ padding: '5px 14px', fontSize: '0.775rem' }}>
             Selesai
           </button>

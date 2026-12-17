@@ -69,7 +69,7 @@ export function SourceStatusPanel({ items = [] }) {
     <section
       className="flat-card"
       style={{ padding: '1rem 1.25rem', marginBottom: '1.5rem' }}
-      aria-label="Status sumber data"
+      aria-label="Kondisi sumber data"
     >
       <button
         type="button"
@@ -91,9 +91,9 @@ export function SourceStatusPanel({ items = [] }) {
       >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <Activity size={17} color="var(--color-primary)" />
-          Status Sumber Data
+          Kondisi sumber data
           <span style={{ fontSize: '0.75rem', fontWeight: '700', color: bermasalah ? '#d97706' : '#059669' }}>
-            {bermasalah ? `${bermasalah} sumber terganggu` : 'semua sumber terhubung'}
+            {bermasalah ? `${bermasalah} sumber bermasalah` : 'semua sumber terhubung'}
           </span>
           {summary ? (
             <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>
@@ -130,7 +130,7 @@ export function SourceStatusPanel({ items = [] }) {
                   <span style={{ fontWeight: '700', color: 'var(--text-main)' }}>{item.name}</span>
                   <span style={{ fontWeight: '600', color: STATUS_COLOR[status.code] }}>
                     {status.label}
-                    {time ? ` • terakhir berhasil ${time}${age ? ` (${age})` : ''}` : ''}
+                    {time ? ` • terakhir termuat ${time}${age ? ` (${age})` : ''}` : ''}
                   </span>
                 </li>
               );
@@ -139,32 +139,32 @@ export function SourceStatusPanel({ items = [] }) {
 
           {/* Kesehatan pemantau server (watcher push) */}
           <h4 style={{ fontSize: '0.82rem', fontWeight: '800', margin: '1rem 0 0.4rem 0', color: 'var(--text-main)' }}>
-            Pemantau Server (Peringatan Push)
+            Pengirim peringatan dari server
           </h4>
           {serverHealth.status === 'loading' || serverHealth.status === 'idle' ? (
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, fontWeight: '500' }}>
-              Memuat status pemantau server…
+              Memuat…
             </p>
           ) : serverHealth.status === 'error' ? (
             <p style={{ fontSize: '0.78rem', color: '#dc2626', margin: 0, fontWeight: '600' }}>
-              Status pemantau server tidak dapat dimuat. Ini tidak membuktikan pemantau
-              mati — periksa koneksi lalu buka panel ini lagi.
+              Kondisi pengirim peringatan belum bisa dimuat. Ini bukan bukti pengirimnya mati.
+              Cek koneksi, lalu buka panel ini lagi.
             </p>
           ) : (
             <>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-main)', margin: '0 0 0.5rem 0', fontWeight: '600', lineHeight: 1.45 }}>
                 {serverHealth.health.watcher.label}
                 {serverHealth.health.watcher.siklusTerakhirSelesai
-                  ? ` • siklus terakhir selesai ${waktuLengkap(serverHealth.health.watcher.siklusTerakhirSelesai)}`
+                  ? ` • pemeriksaan terakhir selesai ${waktuLengkap(serverHealth.health.watcher.siklusTerakhirSelesai)}`
                   : ''}
                 {serverHealth.health.watcher.intervalMenit
-                  ? ` • cek tiap ${serverHealth.health.watcher.intervalMenit} menit`
+                  ? ` • memeriksa tiap ${serverHealth.health.watcher.intervalMenit} menit`
                   : ''}
                 {serverHealth.health.cadangan.terakhir
-                  ? ` • cadangan data push terakhir ${waktuLengkap(serverHealth.health.cadangan.terakhir)}`
-                  : ' • cadangan data push belum tercatat'}
+                  ? ` • cadangan data peringatan terakhir ${waktuLengkap(serverHealth.health.cadangan.terakhir)}`
+                  : ' • cadangan data peringatan belum tercatat'}
                 {serverHealth.health.cadangan.kesalahan.length
-                  ? ` • kesalahan cadangan: ${serverHealth.health.cadangan.kesalahan.join('; ')}`
+                  ? ` • masalah cadangan: ${serverHealth.health.cadangan.kesalahan.join('; ')}`
                   : ''}
               </p>
               <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '0.5rem' }}>
@@ -188,12 +188,12 @@ export function SourceStatusPanel({ items = [] }) {
                     <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.3rem 0 0 0', fontWeight: '500', lineHeight: 1.45 }}>
                       {[
                         sumber.terakhirBerhasil
-                          ? `Terakhir berhasil ${waktuLengkap(sumber.terakhirBerhasil)}`
-                          : 'Belum pernah berhasil tercatat',
+                          ? `Terakhir termuat ${waktuLengkap(sumber.terakhirBerhasil)}`
+                          : 'Belum pernah termuat',
                         sumber.terakhirGagal
                           ? `terakhir gagal ${waktuLengkap(sumber.terakhirGagal)}`
                           : '',
-                        sumber.kesalahanTerakhir ? `kesalahan: ${sumber.kesalahanTerakhir}` : ''
+                        sumber.kesalahanTerakhir ? `masalah: ${sumber.kesalahanTerakhir}` : ''
                       ].filter(Boolean).join(' • ')}
                     </p>
                     {sumber.riwayat.length > 0 ? (
@@ -201,7 +201,7 @@ export function SourceStatusPanel({ items = [] }) {
                         aria-label={`Riwayat pemeriksaan ${sumber.nama}`}
                         style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0', fontWeight: '600' }}
                       >
-                        Riwayat terakhir:{' '}
+                        Pemeriksaan terakhir:{' '}
                         {sumber.riwayat.slice(0, 5).map((h, index) => (
                           <span key={`${h.at}-${index}`} style={{ color: h.ok ? '#059669' : '#dc2626' }}>
                             {h.ok ? 'berhasil' : 'gagal'} {ageLabel(h.at) || ''}
@@ -214,9 +214,8 @@ export function SourceStatusPanel({ items = [] }) {
                 ))}
               </ul>
               <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.5rem 0 0 0', fontWeight: '500', lineHeight: 1.45 }}>
-                Sumber per lokasi hanya dicek server bila ada perangkat terdaftar untuk
-                lokasi itu, jadi "belum dicek" atau keberhasilan lama tidak otomatis
-                berarti sumbernya rusak.
+                Server hanya memeriksa sumber per lokasi bila ada HP terdaftar di lokasi itu. Jadi
+                "belum dicek" atau data lama belum tentu berarti sumbernya rusak.
               </p>
             </>
           )}

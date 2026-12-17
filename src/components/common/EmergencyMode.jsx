@@ -66,7 +66,7 @@ export function SafetyCounts({ counts, countsError, loading }) {
       }}
     >
       <h3 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-        <Users size={19} /> Orang di sekitar yang sudah menandai status
+        <Users size={19} /> Kabar orang di sekitar
       </h3>
       {counts ? (
         <>
@@ -81,7 +81,7 @@ export function SafetyCounts({ counts, countsError, loading }) {
               }}
             >
               <div style={{ fontSize: '1.9rem', fontWeight: 900, lineHeight: 1.1 }}>{counts.aman}</div>
-              <div style={{ fontWeight: 800 }}>menandai Aman</div>
+              <div style={{ fontWeight: 800 }}>orang menandai Aman</div>
             </div>
             <div
               style={{
@@ -93,16 +93,16 @@ export function SafetyCounts({ counts, countsError, loading }) {
               }}
             >
               <div style={{ fontSize: '1.9rem', fontWeight: 900, lineHeight: 1.1 }}>{counts.butuhBantuan}</div>
-              <div style={{ fontWeight: 800 }}>Butuh Bantuan</div>
+              <div style={{ fontWeight: 800 }}>orang Butuh Bantuan</div>
             </div>
           </div>
           <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
             {counts.scope === 'radius'
-              ? `Dalam radius ${counts.radiusKm} km dari lokasi Anda, ${counts.hours} jam terakhir`
+              ? `Radius ${counts.radiusKm} km dari Anda, ${counts.hours} jam terakhir`
               : `Seluruh Indonesia, ${counts.hours} jam terakhir`}
-            {counts.updatedAt ? ` • diperbarui ${formatWaktu(counts.updatedAt)}` : ''}. Ini hitungan
-            pengguna GeoSiaga yang menandai status (status terakhir tiap perangkat), bukan sensus
-            resmi dan bukan jumlah seluruh warga. Tanpa nama dan tanpa titik lokasi orang lain.
+            {counts.updatedAt ? ` • diperbarui ${formatWaktu(counts.updatedAt)}` : ''}. Ini laporan
+            pengguna GeoSiaga saja (kabar terakhir tiap HP), bukan data resmi semua warga. Nama dan
+            titik lokasi orang lain tidak ditampilkan.
           </p>
         </>
       ) : (
@@ -110,7 +110,7 @@ export function SafetyCounts({ counts, countsError, loading }) {
           {loading
             ? 'Memuat hitungan…'
             : countsError ||
-              'Hitungan belum bisa dimuat. Ini bukan berarti belum ada yang menandai status.'}
+              'Hitungan belum termuat. Bukan berarti belum ada yang melapor.'}
         </p>
       )}
     </section>
@@ -160,7 +160,7 @@ export function EmergencyMode({
 
   const loadCounts = useCallback(async () => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setCountsError('Offline: hitungan orang sekitar belum bisa dimuat dari server.');
+      setCountsError('Offline, hitungan orang sekitar belum bisa diambil.');
       return null;
     }
     setCountsLoading(true);
@@ -174,8 +174,8 @@ export function EmergencyMode({
       }
       setCountsError(
         result.reason === 'rate-limited'
-          ? 'Hitungan diminta terlalu sering; coba lagi sebentar lagi.'
-          : 'Hitungan orang sekitar belum bisa dimuat dari server.'
+          ? 'Terlalu sering meminta hitungan. Coba lagi sebentar lagi.'
+          : 'Hitungan orang sekitar belum bisa diambil dari server.'
       );
       return null;
     } finally {
@@ -221,7 +221,7 @@ export function EmergencyMode({
           setFacilitiesError('');
         })
         .catch((error) => {
-          if (!cached?.entry) setFacilitiesError(error?.message || 'Fasilitas terdekat belum bisa dimuat.');
+          if (!cached?.entry) setFacilitiesError(error?.message || 'Tempat bantuan terdekat belum bisa dimuat.');
         })
         .finally(() => setFacilitiesLoading(false));
     }
@@ -249,19 +249,19 @@ export function EmergencyMode({
     const label = SAFETY_STATUSES[status].label;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setMessage(
-        `Status "${label}" tersimpan di HP ini. Belum terkirim karena offline; akan tersinkron saat sinyal kembali.`
+        `Kabar "${label}" tersimpan di HP ini. Belum terkirim karena offline; terkirim sendiri saat sinyal kembali.`
       );
       return;
     }
-    setMessage(`Status "${label}" tersimpan di HP ini. Mengirim ke server…`);
+    setMessage(`Kabar "${label}" tersimpan di HP ini. Sedang dikirim…`);
     const result = await runSync();
     if (result?.ok) {
-      setMessage(`Status "${label}" tersimpan dan terkirim ke server GeoSiaga.`);
+      setMessage(`Kabar "${label}" tersimpan dan sudah terkirim.`);
       // Hitungan diperbarui setelah menandai, agar angka terbaru terlihat.
       await loadCounts();
     } else {
       setMessage(
-        `Status "${label}" tersimpan di HP ini, tetapi belum terkirim ke server. Jangan dianggap sudah diterima; GeoSiaga akan mencoba lagi saat koneksi pulih.`
+        `Kabar "${label}" tersimpan di HP ini, tapi belum terkirim. Belum diterima server; GeoSiaga mencoba lagi saat sinyal pulih.`
       );
     }
   };
@@ -318,8 +318,8 @@ export function EmergencyMode({
             </div>
             <div style={{ fontSize: '0.8rem', opacity: 0.95 }}>
               {isEmergency
-                ? 'Satu layar tindakan. Tetap tenang, ikuti langkah di bawah.'
-                : 'Tandai status Anda, lihat hitungan orang sekitar, dan riwayat di HP ini.'}
+                ? 'Tetap tenang. Ikuti langkah di bawah.'
+                : 'Tandai kabar Anda dan lihat kabar orang sekitar.'}
             </div>
           </div>
           <button
@@ -354,16 +354,16 @@ export function EmergencyMode({
                 <MapPin size={18} color="var(--color-primary)" /> {summary.distanceText}
               </p>
             ) : null}
-            {summary.mmiText ? <p style={{ margin: 0, color: 'var(--text-muted)' }}>Guncangan di lokasi Anda {summary.mmiText}.</p> : null}
+            {summary.mmiText ? <p style={{ margin: 0, color: 'var(--text-muted)' }}>Guncangan yang mungkin terasa di tempat Anda {summary.mmiText}. MMI mengukur guncangan yang dirasakan orang; makin besar, makin kuat terasa.</p> : null}
             {danger?.scoreText ? (
               <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700 }}>{danger.scoreText}</p>
             ) : null}
             <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>{summary.sourceLine}</p>
             {others.length > 0 ? (
               <p style={{ margin: 0, fontSize: '0.85rem', lineHeight: 1.5 }}>
-                <strong>Bahaya lain yang juga terdeteksi:</strong>{' '}
+                <strong>Bahaya lain:</strong>{' '}
                 {others
-                  .map((other) => `${other.headline} (skor ${other.score}, ${other.tier})`)
+                  .map((other) => `${other.headline} (tingkat bahaya perkiraan ${other.score}/100, ${other.tier})`)
                   .join('; ')}
                 .
               </p>
@@ -371,8 +371,8 @@ export function EmergencyMode({
             <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700, display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
               {isOnline ? <Wifi size={15} /> : <WifiOff size={15} />}
               {isOnline
-                ? 'Online: status bisa tersinkron ke server.'
-                : 'Offline: layar ini dan status aman tetap bekerja dari data tersimpan di HP.'}
+                ? 'Online. Kabar Anda bisa terkirim ke server.'
+                : 'Offline. Layar ini tetap bisa dipakai; kabar Anda tersimpan di HP dulu.'}
             </p>
           </section>
 
@@ -446,12 +446,12 @@ export function EmergencyMode({
               </button>
             </div>
             <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-              Menekan tombol status menyimpan kabar di HP ini. Bila online, status dan titik lokasi
-              yang dibulatkan (±100 m) terkirim ke server GeoSiaga dengan id perangkat anonim,
-              lalu ikut terhitung sebagai angka agregat di atas. Tanpa menekan tombol ini, lokasi
-              presisi Anda tidak dikirim untuk status.
+              Menekan tombol di atas menyimpan kabar di HP ini. Bila online, kabar dan titik lokasi
+              yang dibulatkan (±100 m) terkirim ke server GeoSiaga tanpa nama (id HP anonim), lalu
+              ikut terhitung di angka di atas. Tanpa menekan tombol ini, lokasi persis Anda tidak
+              dikirim untuk kabar status.
               {danger
-                ? ' Menandai Saya Aman menyembunyikan panel kejadian ini di beranda; panel muncul lagi hanya bila ada bahaya baru atau kejadian ini memburuk.'
+                ? ' Menandai Saya Aman menyembunyikan panel ini. Panel muncul lagi hanya bila ada bahaya baru atau kejadian ini memburuk.'
                 : ''}
             </p>
             {message ? (
@@ -474,17 +474,17 @@ export function EmergencyMode({
               <p style={{ margin: 0, fontSize: '0.9rem', display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <Clock3 size={16} />
                 <span>
-                  Status terakhir: <strong>{SAFETY_STATUSES[latest.status].label}</strong>,{' '}
+                  Kabar terakhir: <strong>{SAFETY_STATUSES[latest.status].label}</strong>,{' '}
                   {formatWaktu(latest.createdAt)} —{' '}
                   {latest.syncedAt
                     ? `terkirim ke server ${formatWaktu(latest.syncedAt)}`
-                    : 'belum terkirim, tersimpan di HP ini'}
+                    : 'belum terkirim (tersimpan di HP ini)'}
                   .
                 </span>
               </p>
             ) : (
               <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                Belum ada status yang ditandai di HP ini.
+                Anda belum menandai kabar di HP ini.
               </p>
             )}
             {pendingCount > 0 ? (
@@ -497,7 +497,7 @@ export function EmergencyMode({
                 className="flat-btn-secondary"
                 style={{ minHeight: 44, fontWeight: 800 }}
               >
-                {syncing ? 'Menyinkronkan…' : `Coba kirim ${pendingCount} status yang belum terkirim`}
+                {syncing ? 'Mengirim…' : `Kirim ulang ${pendingCount} kabar yang belum terkirim`}
               </button>
             ) : null}
           </section>
@@ -523,7 +523,7 @@ export function EmergencyMode({
                 textAlign: 'center'
               }}
             >
-              <Share2 size={20} /> Bagikan Lokasi via WhatsApp
+              <Share2 size={20} /> Kirim kabar via WhatsApp
             </a>
             <a
               href="tel:112"
@@ -547,14 +547,14 @@ export function EmergencyMode({
             </a>
           </section>
           <p style={{ margin: '-0.4rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            Tombol WhatsApp hanya membuka teks siap kirim untuk Anda tinjau; tidak ada pesan terkirim otomatis.
+            WhatsApp hanya membuka teks siap kirim. Periksa dulu, lalu kirim sendiri.
           </p>
 
           {/* Ke mana: fasilitas terdekat */}
           <section aria-label="Fasilitas terdekat" style={{ display: 'grid', gap: '0.5rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem' }}>Ke mana bila perlu bantuan</h3>
+            <h3 style={{ margin: 0, fontSize: '1rem' }}>Tempat bantuan terdekat</h3>
             {facilitiesLoading && nearestFacilities.length === 0 ? (
-              <p style={{ margin: 0, color: 'var(--text-muted)' }}>Mencari fasilitas terdekat…</p>
+              <p style={{ margin: 0, color: 'var(--text-muted)' }}>Mencari tempat bantuan terdekat…</p>
             ) : nearestFacilities.length > 0 ? (
               <>
                 <div style={{ display: 'grid', gap: '0.5rem' }}>
@@ -584,10 +584,10 @@ export function EmergencyMode({
                 </div>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
                   Sumber: {facilities.source || 'OpenStreetMap'}
-                  {facilities.fetchedAt ? ` • data diambil ${formatWaktu(facilities.fetchedAt)}` : ''}
+                  {facilities.fetchedAt ? ` • diambil ${formatWaktu(facilities.fetchedAt)}` : ''}
                   {facilities.fresh === false ? ' • data tersimpan, mungkin sudah berubah' : ''}
-                  {facilities.localFallback ? ' • paket lokal wilayah uji' : ''}. Data peta sukarelawan bisa
-                  belum lengkap; dalam keadaan darurat hubungi 112, jangan hanya mengandalkan daftar ini.
+                  {facilities.localFallback ? ' • data lokal wilayah uji' : ''}. Peta ini dibuat sukarelawan,
+                  bisa belum lengkap. Saat darurat hubungi 112; jangan hanya mengandalkan daftar ini.
                 </p>
               </>
             ) : (
@@ -606,7 +606,7 @@ export function EmergencyMode({
                 <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>
                   {facilitiesError ||
-                    'Daftar fasilitas terdekat belum tersimpan di HP ini dan belum bisa dimuat. Ini bukan berarti tidak ada fasilitas; hubungi 112 atau tanya petugas setempat.'}
+                    'Daftar tempat bantuan belum ada di HP ini dan belum bisa dimuat. Bukan berarti tidak ada tempat bantuan. Hubungi 112 atau tanya petugas setempat.'}
                 </span>
               </p>
             )}
@@ -615,7 +615,7 @@ export function EmergencyMode({
           {/* Riwayat singkat */}
           {history.length > 0 ? (
             <section aria-label="Riwayat status" style={{ display: 'grid', gap: '0.4rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1rem' }}>Riwayat status di HP ini</h3>
+              <h3 style={{ margin: 0, fontSize: '1rem' }}>Riwayat kabar Anda</h3>
               {history.map((entry) => (
                 <div
                   key={entry.id}

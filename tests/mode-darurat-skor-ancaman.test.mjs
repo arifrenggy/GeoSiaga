@@ -172,7 +172,7 @@ test('teks bagikan WhatsApp tanpa label latihan', () => {
 test('layar status tanpa bahaya dekat tidak mengklaim aman', () => {
   const summary = buildEmergencySummary({ danger: null, earthquake: null, location: LOCATION });
   assert.equal(summary.hasEvent, false);
-  assert.match(summary.detail, /bukan berarti keadaan aman/);
+  assert.match(summary.detail, /bukan tanda aman/);
 });
 
 // --- Skor ancaman & tiga tingkat ---
@@ -191,7 +191,7 @@ test('gempa dekat kuat = darurat dengan skor tinggi', () => {
   assert.ok(danger);
   assert.equal(danger.tier, 'darurat');
   assert.ok(danger.score >= 80, `skor ${danger.score}`);
-  assert.match(danger.scoreText, /Skor ancaman GeoSiaga/);
+  assert.match(danger.scoreText, /Tingkat bahaya perkiraan GeoSiaga/);
   assert.match(danger.mmiText, /perkiraan GeoSiaga, bukan data resmi BMKG/);
 });
 
@@ -264,7 +264,7 @@ test('data gempa basi tidak memicu panel merah, maksimal waspada berlabel', () =
   assert.ok(danger);
   assert.equal(danger.tier, 'waspada');
   assert.equal(danger.stale, true);
-  assert.match(danger.sourceLine, /data terakhir tersimpan/);
+  assert.match(danger.sourceLine, /data lama tersimpan/);
 });
 
 test('gunung api: level III dekat darurat, III jauh waspada, II tidak tampil, basi maksimal waspada', () => {
@@ -631,5 +631,5 @@ test('UI: tidak ada tombol/tautan mode latihan, ada tautan Status keselamatan', 
   assert.match(app, /Status keselamatan/);
   assert.match(app, /tier === 'darurat'/);
   assert.match(app, /tier === 'waspada'/);
-  assert.match(emergency, /bukan sensus/);
+  assert.match(emergency, /bukan data resmi semua warga/);
 });

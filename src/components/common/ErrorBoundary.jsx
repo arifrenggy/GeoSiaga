@@ -50,10 +50,10 @@ export class ErrorBoundary extends React.Component {
           }}>
             <AlertCircle size={40} color="#ef4444" style={{ marginBottom: '1rem' }} />
             <h2 style={{ fontSize: '1.25rem', fontWeight: '700', marginBottom: '0.5rem' }}>
-              Terjadi Kendala Memuat Data
+              GeoSiaga gagal dimuat
             </h2>
             <p style={{ fontSize: '0.875rem', color: '#8b949e', marginBottom: '1.5rem', lineHeight: 1.6 }}>
-              Aplikasi mengalami masalah saat memuat data atau cache browser. Klik tombol di bawah untuk memuat ulang.
+              Ada masalah saat memuat data. Tekan tombol di bawah untuk mencoba lagi.
             </p>
             <button
               onClick={this.handleReload}
@@ -71,7 +71,7 @@ export class ErrorBoundary extends React.Component {
                 fontSize: '0.875rem'
               }}
             >
-              <RefreshCw size={16} /> Muat Ulang GeoSiaga
+              <RefreshCw size={16} /> Muat ulang
             </button>
           </div>
         </div>

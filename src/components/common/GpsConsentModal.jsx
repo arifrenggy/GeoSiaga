@@ -50,8 +50,8 @@ export function GpsConsentModal({
     const result = onClearGps?.();
     setMessage(
       result?.wasNotificationCity
-        ? 'Lokasi GPS terhapus dari perangkat ini. Catatan: titik itu sebelumnya Anda jadikan lokasi notifikasi, jadi pendaftaran di server tidak berubah oleh penghapusan lokal ini — pilih kota lain atau ubah di Pengaturan Notifikasi bila ingin menggantinya.'
-        : 'Lokasi GPS tersimpan terhapus dari perangkat ini.'
+        ? 'GPS terhapus dari HP ini. Tapi lokasi notifikasi di server tidak berubah. Pilih kota lain atau ubah di Pengaturan Notifikasi bila ingin menggantinya.'
+        : 'GPS tersimpan terhapus dari HP ini.'
     );
   };
 
@@ -94,32 +94,28 @@ export function GpsConsentModal({
 
         <div style={{ fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '500', lineHeight: 1.6 }}>
           <p style={{ margin: '0 0 0.6rem 0' }}>
-            GeoSiaga akan meminta izin lokasi ke peramban Anda. Lokasi itu dipakai
-            untuk jarak yang lebih tepat ke gempa, gunung api, dan titik panas, serta
-            perkiraan guncangan di titik Anda.
+            GeoSiaga akan meminta izin lokasi. Lokasi itu dipakai untuk jarak ke gempa,
+            gunung api, dan titik panas, serta perkiraan guncangan di tempat Anda.
           </p>
           <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
             <li>
-              Koordinat lokasi <strong>tersimpan lokal di perangkat ini</strong> (localStorage)
-              dan bisa Anda hapus kapan saja di sini.
+              Titik lokasi <strong>hanya tersimpan di HP ini</strong> dan bisa dihapus kapan saja di sini.
             </li>
             <li>
-              Koordinat lokasi <strong>tidak dikirim ke server notifikasi GeoSiaga</strong> hanya
-              karena GPS aktif. Ia baru dikirim bila Anda sendiri menjadikannya lokasi
-              notifikasi atau favorit di Pengaturan Notifikasi.
+              Titik lokasi <strong>tidak dikirim ke server notifikasi</strong> hanya karena GPS aktif.
+              Baru dikirim bila Anda sendiri menjadikannya lokasi notifikasi atau favorit.
             </li>
             <li>
-              Untuk nama tempat serta cuaca/kualitas udara di titik Anda, koordinat dikirim
-              ke OpenStreetMap (Nominatim) dan Open-Meteo saat data dimuat.
+              Untuk nama tempat, cuaca, dan kualitas udara, titik Anda dikirim ke
+              OpenStreetMap dan Open-Meteo saat data dimuat.
             </li>
             <li>
-              Pencarian dilakukan bertahap: posisi tersimpan perangkat, lalu GPS
-              presisi, lalu lokasi perkiraan jaringan/Wi-Fi. Di dalam ruangan
-              prosesnya bisa memakan waktu; status tahapnya ditampilkan di sini.
+              Pencarian bertahap: posisi tersimpan, lalu GPS, lalu perkiraan dari jaringan/Wi-Fi.
+              Di dalam ruangan bisa lama. Kemajuannya tampil di sini.
             </li>
             <li>
-              Bila izin ditolak atau semua tahap gagal, lokasi tidak dikarang —
-              Anda tetap bisa memilih kota secara manual.
+              Bila izin ditolak atau pencarian gagal, lokasi tidak dikarang. Anda tetap bisa
+              memilih kota sendiri.
             </li>
           </ul>
         </div>
@@ -128,12 +124,12 @@ export function GpsConsentModal({
           <div style={{ padding: '0.75rem 0.9rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-muted)', border: 'var(--border-thick)', fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-main)', lineHeight: 1.5 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <ShieldCheck size={15} color="var(--color-secondary)" strokeWidth={2.5} />
-              GPS tersimpan di perangkat ini: {gpsLocation.detail || gpsLocation.name}
+              GPS tersimpan di HP ini: {gpsLocation.detail || gpsLocation.name}
               {gpsPositionSummary(gpsLocation) ? ` (${gpsPositionSummary(gpsLocation)})` : ''}
             </span>
             {gpsIsNotificationCity ? (
               <span style={{ display: 'block', marginTop: '0.3rem', color: 'var(--text-muted)' }}>
-                Titik ini juga lokasi notifikasi Anda karena sebelumnya Anda jadikan demikian.
+                Titik ini juga lokasi notifikasi Anda.
               </span>
             ) : (
               <span style={{ display: 'block', marginTop: '0.3rem', color: 'var(--text-muted)' }}>
@@ -143,8 +139,7 @@ export function GpsConsentModal({
             )}
             {gpsOutsideIndonesia ? (
               <span style={{ display: 'block', marginTop: '0.3rem', color: 'var(--color-accent)' }}>
-                Titik ini di luar wilayah Indonesia, jadi tidak bisa dijadikan lokasi
-                notifikasi/favorit GeoSiaga.
+                Titik ini di luar Indonesia, jadi tidak bisa jadi lokasi notifikasi/favorit.
               </span>
             ) : null}
           </div>

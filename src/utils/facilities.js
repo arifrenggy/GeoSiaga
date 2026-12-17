@@ -31,8 +31,8 @@ export const FACILITIES_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 export const FACILITIES_SOURCE = 'OpenStreetMap (via Overpass API)';
 export const FACILITIES_SOURCE_URL = 'https://www.openstreetmap.org';
 export const FACILITIES_COMPLETENESS_NOTE =
-  'Data OpenStreetMap hasil kontribusi sukarelawan; bisa belum lengkap atau sudah berubah. ' +
-  'Tidak adanya hasil bukan berarti tidak ada fasilitas sungguhan di sekitar Anda.';
+  'Data OpenStreetMap dari sukarelawan; bisa belum lengkap atau sudah berubah. ' +
+  'Hasil kosong bukan berarti tidak ada fasilitas di dekat Anda.';
 
 // Sama dengan batas wilayah validasi server lain (lat -12..7, lon 93..142).
 export const FACILITIES_LAT_RANGE = [-12, 7];
@@ -40,10 +40,10 @@ export const FACILITIES_LON_RANGE = [93, 142];
 
 export const FACILITY_CATEGORIES = {
   hospital: { label: 'Rumah sakit', unnamedLabel: 'Rumah sakit (tanpa nama di OpenStreetMap)' },
-  fire_station: { label: 'Pemadam kebakaran', unnamedLabel: 'Pos pemadam kebakaran (tanpa nama di OpenStreetMap)' },
+  fire_station: { label: 'Pemadam kebakaran', unnamedLabel: 'Pos damkar (tanpa nama di OpenStreetMap)' },
   police: { label: 'Polisi', unnamedLabel: 'Kantor polisi (tanpa nama di OpenStreetMap)' },
   emergency: {
-    label: 'Titik kumpul evakuasi / pos tanggap bencana',
+    label: 'Titik kumpul evakuasi',
     unnamedLabel: 'Titik kumpul evakuasi (tanpa nama di OpenStreetMap)'
   }
 };
@@ -378,13 +378,13 @@ export async function fetchNearbyFacilities(lat, lon, { fetchImpl, signal } = {}
   const center = normalizeFacilitiesCenter(lat, lon);
   if (!center) {
     throw new FacilitiesFetchError(
-      'Lokasi tampilan berada di luar wilayah Indonesia, jadi fasilitas terdekat tidak dicari. Pilih kota di Indonesia atau perbarui GPS Anda.',
+      'Lokasi di luar wilayah Indonesia, jadi fasilitas tidak dicari. Pilih kota di Indonesia atau perbarui GPS.',
       { reason: 'outside-indonesia' }
     );
   }
   const doFetch = fetchImpl || (typeof fetch !== 'undefined' ? fetch : null);
   if (!doFetch) {
-    throw new FacilitiesFetchError('Peramban ini tidak mendukung pengambilan data jaringan.', {
+    throw new FacilitiesFetchError('Browser ini tidak bisa mengambil data.', {
       reason: 'unsupported'
     });
   }
@@ -403,12 +403,12 @@ export async function fetchNearbyFacilities(lat, lon, { fetchImpl, signal } = {}
   } catch (error) {
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
       throw new FacilitiesFetchError(
-        'Pencarian fasilitas kehabisan waktu (timeout). Ini bukan berarti tidak ada fasilitas; periksa koneksi lalu coba lagi.',
+        'Pencarian terlalu lama (timeout). Ini bukan berarti tidak ada fasilitas. Periksa internet, lalu coba lagi.',
         { reason: 'timeout' }
       );
     }
     throw new FacilitiesFetchError(
-      'Tidak bisa menghubungi server GeoSiaga (mungkin sedang offline). Ini bukan berarti tidak ada fasilitas di sekitar Anda.',
+      'Server GeoSiaga tidak bisa dihubungi. Ini bukan berarti tidak ada fasilitas di dekat Anda.',
       { reason: 'network' }
     );
   }
@@ -423,13 +423,13 @@ export async function fetchNearbyFacilities(lat, lon, { fetchImpl, signal } = {}
   if (!response.ok || body?.available !== true) {
     if (response.status === 429) {
       throw new FacilitiesFetchError(
-        'Terlalu banyak permintaan pencarian fasilitas. Tunggu sebentar lalu coba lagi; hasil sebelumnya (bila ada) tetap ditampilkan apa adanya.',
+        'Terlalu banyak permintaan pencarian (rate limit). Tunggu sebentar, lalu coba lagi. Hasil lama tetap tampil apa adanya.',
         { status: 429, reason: 'rate-limited' }
       );
     }
     throw new FacilitiesFetchError(
       body?.error ||
-        'Sumber data OpenStreetMap/Overpass sedang tidak bisa dihubungi. Ini bukan berarti tidak ada fasilitas; coba lagi nanti atau hubungi 112 dalam keadaan darurat.',
+        'OpenStreetMap tidak bisa dihubungi. Ini bukan berarti tidak ada fasilitas. Coba lagi nanti; saat darurat hubungi 112.',
       { status: response.status, reason: 'upstream' }
     );
   }
@@ -447,7 +447,7 @@ export async function fetchNearbyFacilities(lat, lon, { fetchImpl, signal } = {}
   });
   if (!entry) {
     throw new FacilitiesFetchError(
-      'Respons fasilitas dari server tidak dikenali. Data tidak ditampilkan agar tidak menyesatkan; coba lagi nanti.',
+      'Jawaban server tidak dikenali. Data tidak ditampilkan agar tidak menyesatkan. Coba lagi nanti.',
       { reason: 'invalid-response' }
     );
   }

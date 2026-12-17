@@ -38,10 +38,10 @@ export function WeatherForecastChart({ dailyData }) {
           </div>
           <div>
             <h3 style={{ fontSize: '1.05rem', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
-              {t.forecast7Title || 'Prakiraan Cuaca 7 Hari Kedepan'}
+              {t.forecast7Title || 'Prakiraan cuaca 7 hari ke depan'}
             </h3>
             <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-              Suhu Siang/Malam · Probabilitas Hujan · Indeks UV Harian
+              Suhu siang/malam · Peluang hujan · UV tertinggi
             </span>
           </div>
         </div>
@@ -56,7 +56,7 @@ export function WeatherForecastChart({ dailyData }) {
           color: 'var(--text-muted)',
           border: '1px solid var(--border-flat)'
         }}>
-          Rentang: <strong style={{ color: 'var(--text-main)' }}>{lowestTemp}°C - {highestTemp}°C</strong>
+          Suhu minggu ini: <strong style={{ color: 'var(--text-main)' }}>{lowestTemp}°C - {highestTemp}°C</strong>
         </span>
       </div>
 
@@ -160,12 +160,12 @@ export function WeatherForecastChart({ dailyData }) {
                 width: '90%',
                 marginTop: '0.2rem'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1px', color: '#ef4444' }} title="Suhu Maksimum (Siang)">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1px', color: '#ef4444' }} title="Suhu tertinggi siang hari">
                   <ArrowUp size={11} strokeWidth={3} />
                   <strong style={{ fontSize: '0.85rem', fontWeight: '800' }}>{maxTemp}°</strong>
                 </div>
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>/</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1px', color: '#0284c7' }} title="Suhu Minimum (Malam)">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1px', color: '#0284c7' }} title="Suhu terendah malam hari">
                   <ArrowDown size={11} strokeWidth={3} />
                   <span style={{ fontSize: '0.8rem', fontWeight: '700' }}>{minTemp}°</span>
                 </div>
@@ -184,12 +184,12 @@ export function WeatherForecastChart({ dailyData }) {
                 fontWeight: '700',
                 color: 'var(--text-muted)'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', color: rainProb >= 40 ? '#0284c7' : 'var(--text-muted)' }} title={`Peluang Hujan: ${rainProb}% (${rainSum} mm)`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', color: rainProb >= 40 ? '#0284c7' : 'var(--text-muted)' }} title={`Peluang hujan: ${rainProb}% (perkiraan ${rainSum} mm)`}>
                   <Droplets size={11} strokeWidth={2.5} />
                   <span>{rainProb}%</span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', color: uvMax >= 8 ? '#ea580c' : 'var(--text-muted)' }} title={`Indeks UV Maksimum: ${uvMax}`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', color: uvMax >= 8 ? '#ea580c' : 'var(--text-muted)' }} title={`UV tertinggi hari itu: ${uvMax}`}>
                   <Sun size={11} strokeWidth={2.5} />
                   <span>UV {uvMax}</span>
                 </div>
@@ -200,6 +200,9 @@ export function WeatherForecastChart({ dailyData }) {
         })}
       </div>
 
+      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '600', margin: '0.85rem 0 0 0' }}>
+        Sumber: Open-Meteo. Ini prakiraan, jadi bisa berubah.
+      </p>
     </div>
   );
 }

@@ -84,10 +84,11 @@ export function WeatherCard({ data, locationName, location, bmkg, loading }) {
         </div>
       </div>
 
-      {/* Summary */}
-      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 1.25rem 0', fontWeight: '500' }}>
-        {adaData ? `Kondisi cuaca di ${labelLengkap} terpantau ${visual.label.toLowerCase()}.` : 'Data cuaca belum berhasil dimuat dari sumber.'}
-      </p>
+      {!adaData && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 1.25rem 0', fontWeight: '500' }}>
+          Data cuaca belum berhasil dimuat.
+        </p>
+      )}
 
       {/* Weather Metrics */}
       <div className="weather-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
@@ -121,10 +122,10 @@ export function WeatherCard({ data, locationName, location, bmkg, loading }) {
         <div><strong style={{ color: 'var(--text-main)' }}>Lokasi:</strong> {labelLengkap}{koordinat ? ` (${koordinat})` : ''}</div>
         {adaData && (
           <div>
-            Suhu aktual Open-Meteo{Number.isFinite(current.tempExact) ? ` ${String(current.tempExact).replace('.', ',')}°C (ditampilkan ${current.temp}°C)` : ` ${current.temp}°C`}
-            {Number.isFinite(current.feelsLike) ? `; terasa seperti ${current.feelsLike}°C karena kelembapan/angin, bukan suhu udara sebenarnya` : ''}.
-            {current.time ? ` Data model pukul ${String(current.time).slice(11, 16)} waktu setempat${data?.timezone ? ` (${data.timezone})` : ''}.` : ''}
-            {' '}Suhu model bisa berbeda 1–3°C dari aplikasi lain karena titik dan model prakiraannya berbeda.
+            Suhu perkiraan Open-Meteo{Number.isFinite(current.tempExact) ? ` ${String(current.tempExact).replace('.', ',')}°C (ditampilkan ${current.temp}°C)` : ` ${current.temp}°C`}
+            {Number.isFinite(current.feelsLike) ? `; terasa seperti ${current.feelsLike}°C karena kelembapan dan angin, bukan suhu udara sebenarnya` : ''}.
+            {current.time ? ` Data pukul ${String(current.time).slice(11, 16)} waktu setempat${data?.timezone ? ` (${data.timezone})` : ''}.` : ''}
+            {' '}Suhu model bisa berbeda 1–3°C dari aplikasi lain karena titik dan modelnya beda.
           </div>
         )}
       </div>
@@ -134,16 +135,16 @@ export function WeatherCard({ data, locationName, location, bmkg, loading }) {
         <strong style={{ color: 'var(--text-main)' }}>Pembanding resmi BMKG</strong>
         {bmkg?.available ? (
           <div style={{ color: 'var(--text-muted)' }}>
-            Prakiraan BMKG untuk {[bmkg.location?.desa, bmkg.location?.kecamatan, bmkg.location?.kotkab].filter(Boolean).join(', ')}:
+            Prakiraan BMKG, {[bmkg.location?.desa, bmkg.location?.kecamatan, bmkg.location?.kotkab].filter(Boolean).join(', ')}:
             {' '}<strong style={{ color: 'var(--text-main)' }}>{bmkg.temp}°C</strong>
             {bmkg.weatherDesc ? `, ${bmkg.weatherDesc.toLowerCase()}` : ''}
             {Number.isFinite(bmkg.humidity) ? `, kelembapan ${bmkg.humidity}%` : ''}
-            {bmkg.slotLocal ? ` — slot prakiraan ${String(bmkg.slotLocal).slice(0, 16)} waktu setempat` : ''}.
-            {' '}Sumber: BMKG (prakiraan cuaca per kelurahan/desa).
+            {bmkg.slotLocal ? ` — untuk ${String(bmkg.slotLocal).slice(0, 16)} waktu setempat` : ''}.
+            {' '}Sumber: BMKG per kelurahan/desa.
           </div>
         ) : (
           <div style={{ color: 'var(--text-muted)' }}>
-            {bmkg?.error || 'Prakiraan BMKG per kelurahan/desa belum dimuat untuk lokasi ini.'}
+            {bmkg?.error || 'Prakiraan BMKG per kelurahan/desa belum ada untuk lokasi ini.'}
           </div>
         )}
       </div>

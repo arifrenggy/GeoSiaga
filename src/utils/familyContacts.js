@@ -36,7 +36,7 @@ export function normalizePhoneNumber(raw) {
     return {
       ok: false,
       reason: 'letters',
-      message: 'Nomor telepon hanya boleh berisi angka, spasi, tanda hubung, dan awalan +.'
+      message: 'Nomor hanya boleh angka, spasi, tanda -, dan awalan +.'
     };
   }
 
@@ -53,7 +53,7 @@ export function normalizePhoneNumber(raw) {
       ok: false,
       reason: 'length',
       message:
-        'Nomor terlalu pendek untuk nomor WhatsApp. Periksa lagi digitnya (nomor darurat seperti 112 tidak bisa dipakai).'
+        'Nomor terlalu pendek untuk WhatsApp. Periksa lagi (112 tidak bisa dipakai).'
     };
   }
 
@@ -71,7 +71,7 @@ export function normalizePhoneNumber(raw) {
       ok: false,
       reason: 'format',
       message:
-        'Format nomor tidak dikenali. Gunakan format Indonesia (08...) atau internasional (+62...).'
+        'Format nomor tidak dikenali. Pakai 08… atau +62…'
     };
   }
 
@@ -80,7 +80,7 @@ export function normalizePhoneNumber(raw) {
       ok: false,
       reason: 'length',
       message:
-        'Panjang nomor tidak masuk akal untuk nomor WhatsApp. Periksa lagi digitnya (nomor darurat seperti 112 tidak bisa dipakai).'
+        'Nomor terlalu panjang/pendek untuk WhatsApp. Periksa lagi (112 tidak bisa dipakai).'
     };
   }
   if (international.startsWith('62')) {
@@ -91,14 +91,14 @@ export function normalizePhoneNumber(raw) {
         return {
           ok: false,
           reason: 'length',
-          message: 'Nomor seluler Indonesia tampaknya kurang/kelebihan digit. Periksa lagi nomornya.'
+          message: 'Nomor HP Indonesia ini kurang/kelebihan angka. Periksa lagi.'
         };
       }
     } else if (subscriber.length < 8 || subscriber.length > 13) {
       return {
         ok: false,
         reason: 'length',
-        message: 'Panjang nomor tidak masuk akal. Periksa lagi digitnya.'
+        message: 'Panjang nomor tidak wajar. Periksa lagi.'
       };
     }
   }
@@ -198,7 +198,7 @@ export function addFamilyContact(contacts, { name, phone } = {}, { id } = {}) {
     return {
       ok: false,
       reason: 'name-too-long',
-      message: `Nama kontak maksimal ${CONTACT_NAME_MAX} karakter.`,
+      message: `Nama kontak maks ${CONTACT_NAME_MAX} huruf.`,
       contacts: current
     };
   }
@@ -210,7 +210,7 @@ export function addFamilyContact(contacts, { name, phone } = {}, { id } = {}) {
     return {
       ok: false,
       reason: 'full',
-      message: `Daftar kontak sudah berisi ${FAMILY_CONTACTS_MAX} kontak (batas maksimum). Hapus kontak lain dulu.`,
+      message: `Kontak sudah ${FAMILY_CONTACTS_MAX} (maks). Hapus satu dulu.`,
       contacts: current
     };
   }
@@ -292,8 +292,8 @@ export function buildLocationShareText({ gpsLocation, city } = {}) {
   const gpsCoords = validCoords(gpsLocation);
   if (gpsCoords) {
     const lines = [
-      'Halo, saya membagikan lokasi saya untuk berjaga-jaga (dari GeoSiaga).',
-      `Koordinat GPS saya: ${gpsCoords.lat.toFixed(6)}, ${gpsCoords.lon.toFixed(6)}`
+      'Halo, ini lokasi saya untuk berjaga-jaga (dari GeoSiaga).',
+      `Titik GPS saya: ${gpsCoords.lat.toFixed(6)}, ${gpsCoords.lon.toFixed(6)}`
     ];
     const accuracy = Number(gpsLocation.accuracy);
     if (Number.isFinite(accuracy) && accuracy > 0) {
@@ -302,7 +302,7 @@ export function buildLocationShareText({ gpsLocation, city } = {}) {
     const savedAt = formatSavedAt(gpsLocation.savedAt);
     if (savedAt) lines.push(`Titik GPS ini tersimpan pada ${savedAt}.`);
     lines.push(`Peta: ${openStreetMapPointUrl(gpsCoords.lat, gpsCoords.lon)}`);
-    lines.push('Mohon balas pesan ini bila sudah menerima. Terima kasih.');
+    lines.push('Tolong balas bila sudah menerima. Terima kasih.');
     return lines.join('\n');
   }
 
@@ -312,20 +312,20 @@ export function buildLocationShareText({ gpsLocation, city } = {}) {
     const province = cleanName(city?.province);
     const where = province && province !== cityName ? `${cityName}, ${province}` : cityName;
     const lines = [
-      'Halo, saya membagikan lokasi saya untuk berjaga-jaga (dari GeoSiaga).',
+      'Halo, ini lokasi saya untuk berjaga-jaga (dari GeoSiaga).',
       `Saya berada di sekitar ${where}. Ini kota yang saya pilih di GeoSiaga, bukan titik GPS persis.`
     ];
     if (cityCoords) {
       lines.push(`Peta perkiraan area: ${openStreetMapPointUrl(cityCoords.lat, cityCoords.lon, 12)}`);
     }
-    lines.push('Mohon balas pesan ini bila sudah menerima. Terima kasih.');
+    lines.push('Tolong balas bila sudah menerima. Terima kasih.');
     return lines.join('\n');
   }
 
   return [
-    'Halo, saya membagikan kabar untuk berjaga-jaga (dari GeoSiaga).',
+    'Halo, ini kabar saya untuk berjaga-jaga (dari GeoSiaga).',
     'Lokasi persis saya belum tersedia di GeoSiaga.',
-    'Mohon balas pesan ini bila sudah menerima. Terima kasih.'
+    'Tolong balas bila sudah menerima. Terima kasih.'
   ].join('\n');
 }
 

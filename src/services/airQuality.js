@@ -34,11 +34,11 @@ export async function fetchAirQualityData(lat, lon, forceRefresh = false) {
       headers: { Accept: 'application/json' },
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
     });
-    if (!res.ok) throw new Error(`Open-Meteo Air Quality status: ${res.status}`);
+    if (!res.ok) throw new Error(`Layanan udara Open-Meteo bermasalah (status ${res.status})`);
     const data = await res.json();
     const current = data?.current;
     if (!current || numOrNull(current.us_aqi) === null) {
-      throw new Error('Open-Meteo tidak mengembalikan data kualitas udara saat ini');
+      throw new Error('Data udara Open-Meteo belum tersedia');
     }
 
     const timezone = data.timezone || timezoneForLongitude(safeLon);

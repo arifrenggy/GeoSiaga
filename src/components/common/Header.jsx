@@ -91,7 +91,7 @@ export function Header({
         <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             onClick={onOpenShare}
-            aria-label="Bagikan Laporan"
+            aria-label="Bagikan kabar"
             className="flat-btn-secondary"
             style={{
               padding: '0.5rem 0.95rem',
@@ -108,7 +108,7 @@ export function Header({
 
           <button
             onClick={onOpenEmergency}
-            aria-label="Kontak Darurat & Tanggap Bencana"
+            aria-label="Nomor darurat dan panduan bencana"
             className="flat-btn-secondary"
             style={{
               padding: '0.5rem 0.95rem',
@@ -125,7 +125,7 @@ export function Header({
 
           <button
             onClick={onOpenFamilyPreparedness}
-            aria-label="Kesiapsiagaan keluarga: tas siaga, kontak, dan fasilitas terdekat"
+            aria-label="Siaga keluarga: tas siaga, kontak, tempat bantuan terdekat"
             className="flat-btn-secondary"
             style={{
               padding: '0.5rem 0.95rem',
@@ -187,8 +187,8 @@ export function Header({
           <button
             onClick={onGpsClick}
             disabled={gpsLoading}
-            aria-label={gpsLoading && gpsStatus ? gpsStatus : 'Gunakan lokasi saat ini (GPS)'}
-            title={gpsLoading && gpsStatus ? gpsStatus : 'Gunakan lokasi saat ini (GPS) — penjelasan privasi ditampilkan dulu'}
+            aria-label={gpsLoading && gpsStatus ? gpsStatus : 'Pakai lokasi saya sekarang (GPS)'}
+            title={gpsLoading && gpsStatus ? gpsStatus : 'Pakai lokasi saya sekarang (GPS). Penjelasan privasi tampil dulu.'}
             className={`flat-btn-secondary ${location?.isGps ? 'active' : ''}`}
             style={{
               minWidth: '48px',
@@ -284,7 +284,7 @@ export function Header({
           <button
             onClick={onToggleDark}
             aria-label={t.themeToggle}
-            title={isDark ? "Beralih ke Mode Terang" : "Beralih ke Mode Gelap"}
+            title={isDark ? "Ganti ke tampilan terang" : "Ganti ke tampilan gelap"}
             style={{
               height: '44px',
               padding: '0 12px',

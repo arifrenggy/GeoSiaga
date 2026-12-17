@@ -28,7 +28,7 @@ export function staleFallback(cacheKey, source, error) {
     source: entry.data?.meta?.source || source,
     fetchedAt: entry.data?.meta?.fetchedAt || entry.cachedAt,
     stale: entry.stale,
-    error: error?.message || String(error || 'Sumber tidak terhubung')
+    error: error?.message || String(error || 'Sumber data tidak terhubung')
   });
   return withMeta(entry.data, meta);
 }

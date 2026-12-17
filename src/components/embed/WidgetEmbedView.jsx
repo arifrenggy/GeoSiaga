@@ -12,7 +12,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
   const temp = Number.isFinite(weatherData?.current?.temp) ? weatherData.current.temp : null;
   const weatherLabel = Number.isFinite(weatherData?.current?.weatherCode)
     ? getWeatherVisual(weatherData.current.weatherCode).label
-    : 'Data cuaca belum tersedia';
+    : 'Cuaca belum tersedia';
   const humidity = Number.isFinite(weatherData?.current?.humidity) ? weatherData.current.humidity : null;
   const windSpeed = Number.isFinite(weatherData?.current?.windSpeed) ? Math.round(weatherData.current.windSpeed) : null;
   const sumber = describeMeta(weatherData?.meta || airQualityData?.meta);
@@ -126,11 +126,11 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
         <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <Droplets size={12} color="#0284c7" />
-            <span style={{ fontWeight: '700' }}>{humidity === null ? 'kelembapan belum tersedia' : `${humidity}%`}</span>
+            <span style={{ fontWeight: '700' }}>{humidity === null ? 'lembap: belum ada' : `${humidity}%`}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <Wind size={12} color="#10b981" />
-            <span style={{ fontWeight: '700' }}>{windSpeed === null ? 'angin belum tersedia' : `${windSpeed} km/h`}</span>
+            <span style={{ fontWeight: '700' }}>{windSpeed === null ? 'angin: belum ada' : `${windSpeed} km/h`}</span>
           </div>
         </div>
       </div>
@@ -159,7 +159,7 @@ export function WidgetEmbedView({ location, weatherData, airQualityData, loading
             textDecoration: 'none'
           }}
         >
-          <span>Buka Pantauan Lengkap</span>
+          <span>Buka GeoSiaga</span>
           <ExternalLink size={11} />
         </a>
       </div>

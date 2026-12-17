@@ -18,7 +18,7 @@ const STATUS_TTL_MS = 15 * 60 * 1000;
 
 let liveStatusMap = null;
 let liveDaftar = [];
-let liveMeta = makeMeta({ source: VOLCANO_SOURCE, error: 'Status MAGMA belum dimuat' });
+let liveMeta = makeMeta({ source: VOLCANO_SOURCE, error: 'Status gunung dari MAGMA belum dimuat' });
 let statusVersion = 0;
 
 function normalizeName(name) {
@@ -73,15 +73,15 @@ export async function refreshVolcanoStatuses(force = false) {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.available || !data?.statuses || Object.keys(data.statuses).length === 0) {
-      throw new Error(data?.error || `Endpoint status gunung api merespons ${res.status}`);
+      throw new Error(data?.error || `Layanan status gunung bermasalah (status ${res.status})`);
     }
     const meta = makeMeta({
       source: data.source || VOLCANO_SOURCE,
       fetchedAt: data.fetchedAt || new Date().toISOString(),
       stale: Boolean(data.stale),
-      error: data.stale ? (data.catatan || 'Menampilkan status terakhir yang tersimpan') : null,
+      error: data.stale ? (data.catatan || 'Status terakhir yang tersimpan, belum tentu terbaru') : null,
       note: data.jalur === 'cadangan'
-        ? 'Halaman MAGMA dibaca lewat jalur cadangan karena sambungan langsung ditolak'
+        ? 'MAGMA dibaca lewat jalur cadangan; sambungan langsung ditolak'
         : (data.catatan || null)
     });
     terapkanStatus(data.statuses, data.daftar, meta);
