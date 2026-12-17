@@ -163,7 +163,7 @@ export function airTrendSummary(strip) {
   const recent = available.slice(available.length - half);
   const mean = (days) => days.reduce((sum, day) => sum + day.aqi, 0) / days.length;
   const diff = mean(recent) - mean(earlier);
-  if (diff <= -10) return 'Beberapa hari terakhir udara cenderung membaik dibanding awal minggu ini.';
-  if (diff >= 10) return 'Beberapa hari terakhir udara cenderung memburuk dibanding awal minggu ini.';
-  return 'Udara minggu ini cenderung stabil, tidak banyak berubah dari hari ke hari.';
+  if (diff <= -10) return 'Beberapa hari terakhir udara lebih bersih daripada awal minggu ini.';
+  if (diff >= 10) return 'Beberapa hari terakhir udara lebih kotor daripada awal minggu ini.';
+  return 'Udara minggu ini mirip-mirip saja dari hari ke hari.';
 }

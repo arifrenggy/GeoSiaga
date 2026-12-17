@@ -85,9 +85,9 @@ test('hari dengan jam terlalu sedikit belum cukup data', () => {
 
 test('ringkasan tren membaik, memburuk, stabil, dan data kurang', () => {
   const stripOf = (values) => values.map((aqi) => ({ aqi }));
-  assert.match(airTrendSummary(stripOf([120, 110, 100, 60, 50, 40, 30])), /membaik/);
-  assert.match(airTrendSummary(stripOf([30, 40, 50, 90, 110, 130, 150])), /memburuk/);
-  assert.match(airTrendSummary(stripOf([40, 45, 42, 44, 41, 43, 42])), /stabil/);
+  assert.match(airTrendSummary(stripOf([120, 110, 100, 60, 50, 40, 30])), /lebih bersih/);
+  assert.match(airTrendSummary(stripOf([30, 40, 50, 90, 110, 130, 150])), /lebih kotor/);
+  assert.match(airTrendSummary(stripOf([40, 45, 42, 44, 41, 43, 42])), /mirip-mirip saja/);
   assert.match(airTrendSummary(stripOf([30, null, null, null, null, null, 26])), /Belum cukup data/);
   assert.match(airTrendSummary([]), /Belum cukup data/);
 });
