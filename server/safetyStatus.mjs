@@ -8,8 +8,16 @@
  *   dikonfirmasi balik agar klien bisa menandai terkirim dengan jujur.
  * - Koordinat dibulatkan lagi di server ke 3 angka desimal (±100 m);
  *   koordinat presisi penuh tidak pernah disimpan.
- * - Status latihan ditandai isTraining dan tidak dicampur sebagai status
- *   kejadian nyata.
+ * - Entri lama bertanda isTraining (mode latihan yang sudah dihapus dari
+ *   UI) tidak pernah masuk hitungan nyata.
+ *
+ * GET /api/safety-status/summary?lat&lon&radiusKm&hours
+ * - Agregat anonim: hanya angka aman / butuh bantuan dari status TERAKHIR
+ *   tiap perangkat dalam jendela waktu (default 24 jam), di sekitar lokasi
+ *   (default radius 50 km) atau nasional bila tanpa koordinat.
+ * - Respons tidak memuat nama, koordinat, label lokasi, atau id perangkat.
+ * - Cache singkat 15 detik di memori; dibatalkan setiap ada status baru
+ *   masuk agar hitungan setelah pengguna menandai langsung segar.
  * - Penyimpanan file JSON di data/ (volume Railway), ditulis atomik dan
  *   diserialkan seperti penyimpanan push. Retensi dibatasi agar file tidak
  *   membengkak; ini fondasi Tahap 1, dashboard kelompok adalah Tahap 3.
@@ -19,6 +27,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeSafetyEntry } from '../src/utils/safetyStatus.js';
+import { calculateDistance } from '../src/utils/geo.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const DEFAULT_DATA_DIR = resolve(__dirname, '..', 'data');
@@ -149,6 +158,7 @@ export function createSafetyStatusHandler({ dataDir = DEFAULT_DATA_DIR, now = ()
         updatedAt: receivedAt,
         entries: pruneSafetyEntries(existing, nowMs)
       });
+      clearSafetySummaryCache();
       return accepted;
     });
 
@@ -157,3 +167,132 @@ export function createSafetyStatusHandler({ dataDir = DEFAULT_DATA_DIR, now = ()
 }
 
 export const safetyStatusHandler = createSafetyStatusHandler();
+
+// --- Agregat anonim hitungan aman / butuh bantuan ---
+
+export const SAFETY_SUMMARY_DEFAULT_RADIUS_KM = 50;
+export const SAFETY_SUMMARY_DEFAULT_HOURS = 24;
+export const SAFETY_SUMMARY_CACHE_MS = 15 * 1000;
+
+const summaryCache = new Map();
+
+export function clearSafetySummaryCache() {
+  summaryCache.clear();
+}
+
+/** Validasi query summary; koordinat harus sepasang atau tidak sama sekali. */
+export function parseSafetySummaryQuery(searchParams) {
+  const get = (name) =>
+    searchParams && typeof searchParams.get === 'function' ? searchParams.get(name) : null;
+  const latRaw = get('lat');
+  const lonRaw = get('lon');
+  let lat = null;
+  let lon = null;
+  if ((latRaw === null) !== (lonRaw === null)) {
+    return { ok: false, error: 'Koordinat lat dan lon harus dikirim berpasangan.' };
+  }
+  if (latRaw !== null) {
+    lat = Number(latRaw);
+    lon = Number(lonRaw);
+    if (!Number.isFinite(lat) || lat < -12 || lat > 7 || !Number.isFinite(lon) || lon < 93 || lon > 142) {
+      return { ok: false, error: 'Koordinat di luar wilayah Indonesia.' };
+    }
+  }
+  const radiusRaw = get('radiusKm');
+  const radiusKm = radiusRaw === null ? SAFETY_SUMMARY_DEFAULT_RADIUS_KM : Number(radiusRaw);
+  if (!Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 500) {
+    return { ok: false, error: 'radiusKm harus antara 1 dan 500.' };
+  }
+  const hoursRaw = get('hours');
+  const hours = hoursRaw === null ? SAFETY_SUMMARY_DEFAULT_HOURS : Number(hoursRaw);
+  if (!Number.isFinite(hours) || hours < 1 || hours > 168) {
+    return { ok: false, error: 'hours harus antara 1 dan 168.' };
+  }
+  return { ok: true, lat, lon, radiusKm, hours };
+}
+
+/**
+ * Hitung agregat dari entri tersimpan (murni, teruji):
+ * - entri latihan lama dikecualikan;
+ * - hanya status terakhir tiap perangkat dalam jendela yang dihitung;
+ * - cakupan radius: hanya entri berkoordinat dalam radius (entri tanpa
+ *   koordinat tidak dikarang posisinya); tanpa koordinat query = nasional;
+ * - hasil hanya angka, tanpa field pribadi apa pun.
+ */
+export function summarizeSafetyEntries(entries, { lat = null, lon = null, radiusKm = 50, hours = 24, now = Date.now() } = {}) {
+  const windowStart = now - hours * 3600000;
+  const latestByDevice = new Map();
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    if (!raw || raw.isTraining === true) continue;
+    if (raw.status !== 'aman' && raw.status !== 'butuh-bantuan') continue;
+    const deviceId = typeof raw.deviceId === 'string' ? raw.deviceId : '';
+    if (!deviceId) continue;
+    const created = Date.parse(raw.createdAt || '');
+    if (!Number.isFinite(created) || created < windowStart || created > now + 5 * 60000) continue;
+    const previous = latestByDevice.get(deviceId);
+    if (!previous || created > previous.created) {
+      latestByDevice.set(deviceId, { status: raw.status, lat: raw.lat, lon: raw.lon, created });
+    }
+  }
+  const scope = lat !== null && lon !== null ? 'radius' : 'nasional';
+  let aman = 0;
+  let butuhBantuan = 0;
+  for (const entry of latestByDevice.values()) {
+    if (scope === 'radius') {
+      const eLat = Number(entry.lat);
+      const eLon = Number(entry.lon);
+      if (!Number.isFinite(eLat) || !Number.isFinite(eLon)) continue;
+      const distance = calculateDistance(lat, lon, eLat, eLon);
+      if (!Number.isFinite(distance) || distance > radiusKm) continue;
+    }
+    if (entry.status === 'aman') aman += 1;
+    else butuhBantuan += 1;
+  }
+  return {
+    ok: true,
+    aman,
+    butuhBantuan,
+    total: aman + butuhBantuan,
+    scope,
+    radiusKm: scope === 'radius' ? radiusKm : null,
+    hours,
+    windowStart: new Date(windowStart).toISOString(),
+    updatedAt: new Date(now).toISOString()
+  };
+}
+
+/** Handler GET agregat; folder data bisa disuntik untuk pengujian. */
+export function createSafetySummaryHandler({ dataDir = DEFAULT_DATA_DIR, now = () => Date.now() } = {}) {
+  const file = join(dataDir, SAFETY_STATUS_FILE);
+  return async function safetySummaryHandler(request) {
+    if (request.method !== 'GET') {
+      return jsonResponse({ error: 'Gunakan GET untuk membaca hitungan status.' }, 405);
+    }
+    const url = new URL(request.url);
+    const parsed = parseSafetySummaryQuery(url.searchParams);
+    if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
+
+    const nowMs = now();
+    const cacheKey = [
+      file,
+      parsed.lat === null ? 'nasional' : parsed.lat.toFixed(2),
+      parsed.lon === null ? '' : parsed.lon.toFixed(2),
+      parsed.radiusKm,
+      parsed.hours
+    ].join('|');
+    const cached = summaryCache.get(cacheKey);
+    if (cached && nowMs - cached.at < SAFETY_SUMMARY_CACHE_MS) {
+      return jsonResponse(cached.body);
+    }
+
+    const stored = await readJson(file, { entries: [] });
+    const body = summarizeSafetyEntries(
+      Array.isArray(stored?.entries) ? stored.entries : [],
+      { ...parsed, now: nowMs }
+    );
+    summaryCache.set(cacheKey, { at: nowMs, body });
+    return jsonResponse(body);
+  };
+}
+
+export const safetySummaryHandler = createSafetySummaryHandler();

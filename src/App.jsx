@@ -8,7 +8,7 @@ import { UvCard } from './components/cards/UvCard';
 import { VolcanoCard } from './components/cards/VolcanoCard';
 import { KarhutlaCard } from './components/cards/KarhutlaCard';
 import { fetchKarhutlaData } from './services/karhutla';
-import { refreshVolcanoStatuses, getVolcanoMeta } from './services/volcano';
+import { refreshVolcanoStatuses, getVolcanoMeta, getNearbyVolcanoes } from './services/volcano';
 import { Footer } from './components/common/Footer';
 import { WidgetEmbedView } from './components/embed/WidgetEmbedView';
 import { INDONESIA_CITIES } from './utils/cities';
@@ -37,8 +37,20 @@ import { SourceStatusPanel } from './components/common/SourceStatusPanel';
 import { makeMeta, sourceStatus } from './utils/dataMeta.js';
 import { zoneLabel } from './utils/timezone.js';
 import { calculateDistance } from './utils/geo.js';
-import { Download, AlertTriangle, X, Loader2, WifiOff, ShieldAlert, GraduationCap } from 'lucide-react';
-import { syncSafetyStatus } from './utils/safetyStatus.js';
+import { Download, AlertTriangle, X, Loader2, WifiOff, ShieldAlert, Users } from 'lucide-react';
+import {
+  appendSafetyStatus,
+  fetchSafetySummary,
+  loadSafetyState,
+  saveSafetyState,
+  syncSafetyStatus
+} from './utils/safetyStatus.js';
+import {
+  detectNearbyDanger,
+  isDangerDismissed,
+  loadDismissedDanger,
+  saveDismissedDanger
+} from './utils/nearbyDanger.js';
 
 // Lazy load heavy components for peak initial load speed & performance
 const AqiChart = lazy(() =>
@@ -96,8 +108,8 @@ const FamilyPreparednessModal = lazy(() =>
     default: m.FamilyPreparednessModal
   }))
 );
-// Siaga Desa Tahap 1: Mode Darurat satu layar + status aman offline +
-// mode latihan. Lazy + precache agar tetap terbuka offline.
+// Siaga Desa: Mode Darurat satu layar + status aman offline + hitungan
+// agregat. Lazy + precache agar tetap terbuka offline.
 const EmergencyMode = lazy(() =>
   import('./components/common/EmergencyMode').then((m) => ({ default: m.EmergencyMode }))
 );
@@ -171,18 +183,18 @@ export function App() {
     }
     // pemicu dari klik notifikasi darurat: ?alarm=1
     if (params.get('alarm') === '1') {
-      nyalakanAlarm({ title: 'PERINGATAN DARURAT', body: 'Buka panel bencana untuk detail kejadian di wilayah Anda.' });
+      const pesan = { title: 'PERINGATAN DARURAT', body: 'Buka panel bencana untuk detail kejadian di wilayah Anda.' };
+      nyalakanAlarm(pesan);
+      setAlarmDanger({ id: `alarm-${Date.now()}`, ...pesan });
       setEmergencyMode('darurat');
-    }
-    // tautan langsung mode latihan (hanya di perangkat ini): ?latihan=1
-    if (params.get('latihan') === '1') {
-      setEmergencyMode('latihan');
     }
     // pesan live dari service worker saat push darurat masuk & halaman terbuka
     const onSwMessage = (event) => {
       if (event.data && event.data.type === 'geosiaga-urgent') {
         const p = event.data.payload || {};
-        nyalakanAlarm({ title: p.title || 'PERINGATAN DARURAT', body: p.body || '' });
+        const pesan = { title: p.title || 'PERINGATAN DARURAT', body: p.body || '' };
+        nyalakanAlarm(pesan);
+        setAlarmDanger({ id: `alarm-${Date.now()}`, ...pesan });
         setEmergencyMode('darurat');
       }
     };
@@ -223,8 +235,16 @@ export function App() {
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isGpsConsentOpen, setIsGpsConsentOpen] = useState(false);
   const [isFamilyPreparednessOpen, setIsFamilyPreparednessOpen] = useState(false);
-  // null | 'darurat' | 'latihan'
+  // null | 'darurat' | 'status' (layar status dibuka manual lewat tautan kecil)
   const [emergencyMode, setEmergencyMode] = useState(null);
+  // Alarm push darurat yang masuk ke perangkat ini (pemicu panel merah).
+  const [alarmDanger, setAlarmDanger] = useState(null);
+  // Ingatan "sudah menandai aman" per kejadian di perangkat ini.
+  const [dismissedDanger, setDismissedDanger] = useState(() => loadDismissedDanger());
+  // Hitungan agregat untuk panel darurat (diambil hanya saat panel tampil).
+  const [panelCounts, setPanelCounts] = useState(null);
+  const [safetyNotice, setSafetyNotice] = useState('');
+  const previousDangerRef = useRef(null);
 
   // PWA Prompt
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -661,26 +681,6 @@ export function App() {
     loadData(true);
   };
 
-  /**
-   * Mode latihan Siaga Desa: hanya di perangkat ini. Notifikasi lokal (bila
-   * izin sudah ada) dan getar berlabel LATIHAN; tidak ada alarm massal.
-   */
-  const handleStartTraining = () => {
-    triggerHaptic([120, 80, 120]);
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        new Notification('LATIHAN / SIMULASI GeoSiaga', {
-          body: 'Latihan gempa dimulai di HP Anda. Ini bukan kejadian nyata. Buka Mode Darurat latihan dan tandai status Anda.',
-          icon: '/icons/icon-192.png',
-          tag: 'geosiaga-latihan'
-        });
-      } catch {
-        // Notifikasi lokal gagal tidak menggagalkan latihan di layar.
-      }
-    }
-    setEmergencyMode('latihan');
-  };
-
   const handleFocusQuake = (quake) => {
     if (quake && quake.lat && quake.lon) {
       selectCity({
@@ -711,6 +711,112 @@ export function App() {
   const jarakGempaKm = latestEarthquake
     ? Math.round(calculateDistance(location.lat, location.lon, latestEarthquake.lat, latestEarthquake.lon))
     : null;
+
+  // ===== Skor ancaman bahaya dekat (pemicu banner waspada / panel darurat) =====
+  // Panel merah hanya tampil bila skor ancaman >= 55, banner kuning kecil
+  // pada skor 35-54, dan tidak ada panel permanen. Data basi dibatasi
+  // maksimal waspada di dalam detectNearbyDanger.
+  const nearbyVolcanoData = getNearbyVolcanoes(location?.lat, location?.lon);
+  const danger = detectNearbyDanger({
+    earthquakes: [latestEarthquake, ...(Array.isArray(recentEarthquakes) ? recentEarthquakes : [])],
+    volcanoes: nearbyVolcanoData?.nearbyList || [],
+    volcanoStale: Boolean(volcanoMeta?.stale),
+    hotspots: karhutlaData?.available ? karhutlaData.allHotspots || [] : [],
+    hotspotsStale: Boolean(karhutlaData?.meta?.stale),
+    weather: weatherData,
+    bmkgWeather,
+    alarm: alarmDanger,
+    location,
+    previous: previousDangerRef.current
+  });
+  const visibleDanger = danger && !isDangerDismissed(danger, dismissedDanger) ? danger : null;
+
+  useEffect(() => {
+    previousDangerRef.current = danger;
+  }, [danger?.id, danger?.tier, danger?.score]);
+
+  // Hitungan agregat di panel: hanya diambil saat panel/banner tampil.
+  useEffect(() => {
+    if (!visibleDanger || !isOnline) return;
+    let cancelled = false;
+    const point = gpsLocation?.lat && gpsLocation?.lon ? gpsLocation : location;
+    fetchSafetySummary({ lat: point?.lat, lon: point?.lon })
+      .then((result) => {
+        if (!cancelled && result.ok) setPanelCounts(result);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleDanger?.id, isOnline, location?.lat, location?.lon]);
+
+  /**
+   * Pengguna menandai status untuk kejadian yang sedang tampil.
+   * Aman: panel/banner kejadian itu hilang dan diingat di perangkat ini
+   * (muncul lagi hanya bila bahaya baru/eskalasi nyata). Butuh Bantuan:
+   * akses darurat tetap tampil.
+   */
+  const handleStatusMarked = (status, markedDanger) => {
+    if (!markedDanger?.id) return;
+    if (status === 'aman') {
+      setDismissedDanger(
+        saveDismissedDanger({
+          eventId: markedDanger.id,
+          level: markedDanger.score,
+          tier: markedDanger.tier,
+          status: 'aman',
+          at: new Date().toISOString()
+        })
+      );
+      if (markedDanger.kind === 'alarm') {
+        hentikanAlarm();
+        setAlarmAktif(false);
+        setAlarmPesan(null);
+        setAlarmDanger(null);
+        // Bersihkan ?alarm=1 agar muat ulang tidak memicu alarm yang sama.
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('alarm');
+          window.history.replaceState(null, '', url.toString());
+        } catch {
+          // abaikan: ingatan aman tetap menyembunyikan panel sesi ini
+        }
+      }
+      setSafetyNotice(
+        'Status Saya Aman tercatat. Panel kejadian ini disembunyikan; lihat hitungan orang sekitar lewat Status keselamatan.'
+      );
+    } else {
+      // Butuh Bantuan tidak menghilangkan akses darurat.
+      if (dismissedDanger?.eventId === markedDanger.id) {
+        setDismissedDanger(saveDismissedDanger(null));
+      }
+      setSafetyNotice('Status Butuh Bantuan tercatat. Panel darurat tetap tampil agar bantuan mudah diakses.');
+    }
+  };
+
+  /** Tandai Saya Aman langsung dari panel/banner beranda. */
+  const handleQuickSafe = async () => {
+    if (!visibleDanger) return;
+    triggerHaptic(30);
+    const { state, entry } = appendSafetyStatus(loadSafetyState(), {
+      status: 'aman',
+      location,
+      gpsLocation,
+      eventId: visibleDanger.id
+    });
+    if (!entry) return;
+    saveSafetyState(state);
+    handleStatusMarked('aman', visibleDanger);
+    if (isOnline) {
+      const result = await syncSafetyStatus({}).catch(() => null);
+      if (result?.ok) {
+        const point = gpsLocation?.lat && gpsLocation?.lon ? gpsLocation : location;
+        const counts = await fetchSafetySummary({ lat: point?.lat, lon: point?.lon }).catch(() => null);
+        if (counts?.ok) setPanelCounts(counts);
+      }
+    }
+  };
 
   if (isEmbedMode) {
     return (
@@ -743,7 +849,7 @@ export function App() {
           <button
             onClick={() => setEmergencyMode('darurat')}
             style={{
-              marginTop: 10, marginRight: 8, padding: '8px 22px', fontWeight: 800, cursor: 'pointer',
+              marginTop: 10, marginRight: 8, minHeight: 44, padding: '8px 22px', fontWeight: 800, cursor: 'pointer',
               background: '#7f1d1d', color: '#fff', border: '1px solid #fff', borderRadius: 999
             }}>
             Buka Mode Darurat
@@ -751,7 +857,7 @@ export function App() {
           <button
             onClick={() => { hentikanAlarm(); setAlarmAktif(false); setAlarmPesan(null); }}
             style={{
-              marginTop: 10, padding: '8px 22px', fontWeight: 700, cursor: 'pointer',
+              marginTop: 10, minHeight: 44, padding: '8px 22px', fontWeight: 700, cursor: 'pointer',
               background: '#fff', color: '#b91c1c', border: 'none', borderRadius: 999
             }}>
             Hentikan Alarm
@@ -866,17 +972,19 @@ export function App() {
         </Suspense>
       )}
 
-      {/* Siaga Desa Tahap 1: Mode Darurat / mode latihan */}
+      {/* Siaga Desa: Mode Darurat (bahaya dekat) / layar Status Keselamatan */}
       {emergencyMode && (
         <Suspense fallback={null}>
           <EmergencyMode
             isOpen={Boolean(emergencyMode)}
-            mode={emergencyMode}
+            variant={emergencyMode}
+            danger={visibleDanger || danger}
             onClose={() => setEmergencyMode(null)}
             location={location}
             gpsLocation={gpsLocation}
             earthquake={latestEarthquake}
             isOnline={isOnline}
+            onStatusMarked={handleStatusMarked}
           />
         </Suspense>
       )}
@@ -988,72 +1096,186 @@ export function App() {
         </div>
       )}
 
-      {/* Siaga Desa Tahap 1: pintu masuk Mode Darurat & latihan */}
-      <section
-        aria-label="GeoSiaga Siaga Desa"
+      {/* Siaga Desa: panel darurat HANYA tampil bila ada bahaya dekat yang
+          mengancam (skor ancaman >= 55), banner waspada kuning pada skor
+          35-54. Tanpa bahaya dekat tidak ada panel besar; yang selalu ada
+          hanya tautan kecil Status keselamatan di bawahnya. */}
+      {visibleDanger && visibleDanger.tier === 'darurat' && (
+        <section
+          aria-label="Peringatan darurat bahaya dekat"
+          style={{
+            border: '2px solid #b91c1c',
+            backgroundColor: 'var(--color-danger-bg)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '0.9rem 1rem',
+            marginBottom: '1rem',
+            display: 'grid',
+            gap: '0.65rem'
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#b91c1c' }}>
+              <ShieldAlert size={22} /> {visibleDanger.title}
+            </strong>
+            <span style={{ fontSize: '0.95rem', fontWeight: 750, display: 'block', marginTop: '0.3rem' }}>
+              {visibleDanger.headline}
+            </span>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-main)', display: 'block', marginTop: '0.2rem', lineHeight: 1.5 }}>
+              {[visibleDanger.detail, visibleDanger.distanceText].filter(Boolean).join(' • ')}
+            </span>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.2rem', lineHeight: 1.5 }}>
+              {visibleDanger.scoreText} {visibleDanger.sourceLine}
+            </span>
+            {visibleDanger.others?.length > 0 && (
+              <span style={{ fontSize: '0.82rem', display: 'block', marginTop: '0.2rem', lineHeight: 1.5 }}>
+                Bahaya lain: {visibleDanger.others.map((o) => `${o.headline} (skor ${o.score})`).join('; ')}
+              </span>
+            )}
+            {panelCounts && (
+              <span style={{ fontSize: '0.88rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.45rem' }}>
+                <Users size={17} /> Di sekitar Anda ({panelCounts.scope === 'radius' ? `radius ${panelCounts.radiusKm} km` : 'nasional'},{' '}
+                {panelCounts.hours} jam terakhir): {panelCounts.aman} menandai Aman • {panelCounts.butuhBantuan} Butuh Bantuan
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setEmergencyMode('darurat')}
+              style={{
+                flex: '1 1 200px',
+                minHeight: 52,
+                borderRadius: 'var(--radius-md)',
+                border: 'none',
+                backgroundColor: '#b91c1c',
+                color: '#fff',
+                fontWeight: 900,
+                fontSize: '1rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.45rem'
+              }}
+            >
+              <ShieldAlert size={20} /> Buka Mode Darurat
+            </button>
+            <button
+              onClick={handleQuickSafe}
+              style={{
+                flex: '1 1 160px',
+                minHeight: 52,
+                borderRadius: 'var(--radius-md)',
+                border: '2px solid #047857',
+                backgroundColor: 'var(--color-secondary-bg)',
+                color: '#065f46',
+                fontWeight: 900,
+                fontSize: '1rem',
+                cursor: 'pointer'
+              }}
+            >
+              Saya Aman
+            </button>
+          </div>
+        </section>
+      )}
+
+      {visibleDanger && visibleDanger.tier === 'waspada' && (
+        <section
+          aria-label="Banner waspada bahaya dekat"
+          style={{
+            border: '2px solid var(--color-accent)',
+            backgroundColor: 'var(--color-accent-bg)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '0.75rem 1rem',
+            marginBottom: '1rem',
+            display: 'grid',
+            gap: '0.5rem'
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <AlertTriangle size={19} /> Waspada: {visibleDanger.headline}
+            </strong>
+            <span style={{ fontSize: '0.83rem', display: 'block', marginTop: '0.2rem', lineHeight: 1.5 }}>
+              {[visibleDanger.detail, visibleDanger.distanceText].filter(Boolean).join(' • ')}
+            </span>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.15rem', lineHeight: 1.5 }}>
+              {visibleDanger.scoreText} {visibleDanger.sourceLine}
+            </span>
+            {panelCounts && (
+              <span style={{ fontSize: '0.85rem', fontWeight: 800, display: 'block', marginTop: '0.35rem' }}>
+                Di sekitar Anda: {panelCounts.aman} menandai Aman • {panelCounts.butuhBantuan} Butuh Bantuan
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setEmergencyMode('darurat')}
+              className="flat-btn-secondary"
+              style={{ flex: '1 1 180px', minHeight: 48, fontWeight: 900 }}
+            >
+              Lihat Panduan & Tandai Status
+            </button>
+            <button
+              onClick={handleQuickSafe}
+              style={{
+                flex: '1 1 140px',
+                minHeight: 48,
+                borderRadius: 'var(--radius-md)',
+                border: '2px solid #047857',
+                backgroundColor: 'var(--color-secondary-bg)',
+                color: '#065f46',
+                fontWeight: 900,
+                cursor: 'pointer'
+              }}
+            >
+              Saya Aman
+            </button>
+          </div>
+        </section>
+      )}
+
+      {safetyNotice && (
+        <p
+          role="status"
+          style={{
+            margin: '0 0 1rem',
+            padding: '0.65rem 0.85rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--color-secondary-bg)',
+            border: '1px solid var(--color-secondary)',
+            fontWeight: 700,
+            fontSize: '0.87rem',
+            lineHeight: 1.5
+          }}
+        >
+          {safetyNotice}
+        </p>
+      )}
+
+      {/* Jalan manual kecil: status, riwayat, dan hitungan orang sekitar
+          tanpa panel besar permanen. */}
+      <div
         style={{
-          border: '2px solid var(--color-danger)',
-          backgroundColor: 'var(--color-danger-bg)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '0.9rem 1rem',
-          marginBottom: '1rem',
-          display: 'grid',
-          gap: '0.65rem'
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+          flexWrap: 'wrap',
+          marginBottom: '1rem'
         }}
       >
-        <div>
-          <strong style={{ fontSize: '1rem', display: 'block' }}>GeoSiaga Siaga Desa</strong>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>
-            Mode Darurat satu layar: apa yang terjadi, seberapa dekat, harus ke mana, dan tombol
-            Saya Aman / Butuh Bantuan yang bekerja offline lalu tersinkron.
-          </span>
-        </div>
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => setEmergencyMode('darurat')}
-            style={{
-              flex: '1 1 200px',
-              minHeight: 52,
-              borderRadius: 'var(--radius-md)',
-              border: 'none',
-              backgroundColor: '#b91c1c',
-              color: '#fff',
-              fontWeight: 900,
-              fontSize: '1rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem'
-            }}
-          >
-            <ShieldAlert size={20} /> Buka Mode Darurat
-          </button>
-          <button
-            onClick={handleStartTraining}
-            style={{
-              flex: '1 1 200px',
-              minHeight: 52,
-              borderRadius: 'var(--radius-md)',
-              border: '2px solid #b45309',
-              backgroundColor: 'var(--color-accent-bg)',
-              color: '#92400e',
-              fontWeight: 900,
-              fontSize: '1rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem'
-            }}
-          >
-            <GraduationCap size={20} /> Mulai Latihan Simulasi
-          </button>
-        </div>
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-          Latihan hanya berjalan di HP ini dan selalu berlabel LATIHAN / SIMULASI. Bukan alarm untuk pengguna lain.
+        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 650 }}>
+          Kabar keselamatan Anda dan orang di sekitar
         </span>
-      </section>
+        <button
+          onClick={() => setEmergencyMode('status')}
+          className="flat-btn-secondary"
+          style={{ minHeight: 44, fontWeight: 850, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+        >
+          <Users size={17} /> Status keselamatan
+        </button>
+      </div>
 
       <SourceStatusPanel items={sourceItems} />
 

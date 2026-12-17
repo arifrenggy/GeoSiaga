@@ -123,7 +123,7 @@ Lihat [Penafian Keselamatan](#penafian-keselamatan).
 - **Indikator kesehatan langganan**: kapan push terakhir berhasil terkirim dan
   pendaftaran ulang bila endpoint perangkat berubah/kedaluwarsa.
 - **Alarm darurat berbunyi berulang** untuk kejadian urgent sampai dihentikan
-  pengguna, dengan label SIMULASI yang jelas pada mode latihan admin.
+  pengguna, dengan label SIMULASI yang jelas pada simulasi admin.
 
 ### Kesiapsiagaan keluarga
 
@@ -139,25 +139,73 @@ Lihat [Penafian Keselamatan](#penafian-keselamatan).
   sedang penuh/timeout, aplikasi menampilkan kegagalan secara jujur — bukan
   daftar kosong yang menyesatkan — dan hasil sukses di-cache 12 jam.
 
-### GeoSiaga Siaga Desa — Tahap 1
+### GeoSiaga Siaga Desa — Mode Darurat berbasis skor ancaman
 
-- **Mode Darurat satu layar**: apa yang terjadi (sumber resmi BMKG), jarak
-  kejadian dari lokasi Anda, perkiraan guncangan berlabel perkiraan,
-  langkah tindakan, fasilitas terdekat, dan telepon 112. Terbuka dari panel
-  Siaga Desa, banner alarm, atau tautan notifikasi darurat; bagian yang
-  datanya tersimpan tetap bekerja offline. Tanpa data kejadian, layar
-  menyatakan apa adanya — tidak mengklaim keadaan aman.
-- **Status Saya Aman / Butuh Bantuan offline**: status tersimpan dulu di
-  perangkat lengkap dengan waktu, lalu tersinkron ke server saat online.
-  Status hanya ditandai terkirim setelah server mengonfirmasi; antrean
-  offline ditampilkan jujur sebagai belum terkirim. Koordinat yang terkirim
-  dibulatkan ±100 m dengan id perangkat anonim, dan hanya bila Anda menekan
-  tombol status.
-- **Mode latihan simulasi**: skenario gempa contoh berlabel jelas
-  **LATIHAN / SIMULASI** di semua layar, teks bagikan, dan notifikasi lokal.
-  Latihan hanya berjalan di perangkat yang menekan tombolnya — bukan alarm
-  untuk pengguna lain — dan diakhiri ringkasan latihan. Status latihan
-  ditandai terpisah di server agar tidak tercampur kejadian nyata.
+Panel Mode Darurat **tidak selalu tampil** dan tidak ada mode latihan.
+Setiap bahaya dari data nyata yang sudah dimuat aplikasi diberi **skor
+ancaman 0–100** yang menggabungkan kekuatan kejadian, jarak ke lokasi
+Anda, dan kesegaran data. Tiga tingkat tampilannya:
+
+| Skor ancaman | Tampilan |
+| --- | --- |
+| < 35 | Tidak tampil (kejadian jauh/lemah/lama) |
+| 35–54 | **Waspada**: banner kuning kecil di beranda |
+| ≥ 55 | **Darurat**: panel merah + layar Mode Darurat satu layar |
+
+Rumus skor per jenis bahaya (juga didokumentasikan di
+`src/utils/nearbyDanger.js`; skor adalah perkiraan GeoSiaga untuk
+memilah tampilan, bukan ukuran resmi BMKG/PVMBG):
+
+- **Gempa**: titik perkiraan MMI di lokasi Anda (I=0, II=10, III=30,
+  IV=50, V=65, VI=80, VII+=95) + bonus magnitudo (M−4,5)×6 (maks 15) +
+  bonus tsunami 25 bila BMKG eksplisit menyatakan berpotensi tsunami dan
+  episenter ≤ 1.000 km. Magnitudo membatasi skor maksimum (M<5,0 maks
+  54; M5,0–5,4 maks 74; M≥5,5 maks 100) agar gempa kecil sangat dekat
+  tidak jadi panel merah. Umur kejadian meluruhkan skor (≤2 jam ×1,0;
+  2–6 jam ×0,9; 6–12 jam ×0,75; >12 jam tidak memicu).
+  Contoh: M6,1 kedalaman 18 km sejauh 15 km → skor 100 (darurat);
+  M6,5 kedalaman 100 km sejauh 300 km → skor 42 (waspada);
+  M7,0 sejauh 500 km berpotensi tsunami → darurat, tanpa tsunami hanya
+  waspada.
+- **Gunung api**: dasar level III=45 / IV=70 + bonus jarak (≤10 km +20,
+  ≤25 km +12, ≤50 km +5), berkurang 0,3/km di luar 50 km.
+- **Titik panas FIRMS**: dasar jarak (≤2 km 75, ≤5 km 65, ≤10 km 55,
+  ≤25 km 40) + keyakinan tinggi +10, umur deteksi ≤3 jam +5 dan
+  12–24 jam −10; >24 jam atau keyakinan rendah tidak memicu.
+- **Cuaca ekstrem**: hujan ≥30 mm/jam 75, ≥20 mm/jam 65, ≥10 mm/jam 50,
+  ≥5 mm/jam 35; prakiraan BMKG hujan sangat lebat 65 / hujan petir 55 /
+  hujan lebat 50; sinyal terkuat dipakai.
+- **Alarm push darurat** yang masuk ke perangkat ini: skor 90.
+
+Aturan anti-berisik dan kejujuran:
+
+- Satu kejadian satu identitas stabil. Menandai **Saya Aman** untuk
+  kejadian itu menyembunyikan panel/banner-nya dan diingat di perangkat;
+  tampil lagi hanya bila ada bahaya baru atau eskalasi nyata (skor naik
+  ≥10 poin / naik tingkat). **Butuh Bantuan** tidak menghilangkan akses
+  darurat. Histeresis mencegah tampilan berkedip di sekitar ambang.
+- Bila beberapa bahaya bersamaan, skor tertinggi tampil utama dan
+  bahaya lain diringkas.
+- **Data basi** (sumber gagal, menampilkan cache lama) tidak memicu
+  panel merah: skor dibatasi maksimal waspada dan dilabeli data terakhir
+  tersimpan. Data kosong tidak pernah diklaim aman; status sumber tetap
+  terlihat di panel status sumber. MMI/jarak selalu berlabel perkiraan.
+- Layar Mode Darurat satu layar: apa yang terjadi (sumber resmi), jarak,
+  skor ancaman, langkah tindakan, fasilitas terdekat, telepon 112, dan
+  tombol bagikan lokasi WhatsApp (teks ditinjau Anda dulu).
+- **Status Saya Aman / Butuh Bantuan offline**: tersimpan dulu di
+  perangkat, tersinkron saat online, hanya ditandai terkirim setelah
+  server mengonfirmasi. Koordinat terkirim dibulatkan ±100 m dengan id
+  perangkat anonim, hanya bila Anda menekan tombol status.
+- **Hitungan orang sekitar**: panel/layar status menampilkan berapa
+  pengguna GeoSiaga dalam radius 50 km (24 jam terakhir) yang terakhir
+  menandai Aman / Butuh Bantuan. Hanya angka agregat — tanpa nama,
+  koordinat, atau id perangkat — dan dilabeli jujur sebagai hitungan
+  pengguna GeoSiaga yang menandai status, bukan sensus resmi. Angka 0
+  ditampilkan apa adanya.
+- Tanpa bahaya dekat, yang selalu tersedia hanya tautan kecil
+  **Status keselamatan** di beranda untuk membuka status, riwayat, dan
+  hitungan orang sekitar.
 
 ### Keandalan & kepercayaan
 
@@ -360,7 +408,8 @@ Endpoint bertanda 🔒 membutuhkan header `x-sim-key` yang cocok dengan
 | GET | `/api/push/status` | Status watcher, kesehatan sumber data, dan jumlah langganan |
 | POST | `/api/push/test` 🔒 | Uji alarm admin ke semua pelanggan |
 | POST | `/api/push/simulasi` 🔒 | Simulasi darurat berlabel SIMULASI ke semua pelanggan |
-| POST | `/api/safety-status` | Sinkronisasi status Saya Aman / Butuh Bantuan per perangkat anonim (idempoten; status latihan ditandai `isTraining`) |
+| POST | `/api/safety-status` | Sinkronisasi status Saya Aman / Butuh Bantuan per perangkat anonim (idempoten) |
+| GET | `/api/safety-status/summary?lat=…&lon=…&radiusKm=50&hours=24` | Agregat anonim hitungan Aman / Butuh Bantuan (status terakhir tiap perangkat dalam jendela; tanpa koordinat = nasional; hanya angka, tanpa data pribadi) |
 
 `api/og.jsx` (gambar Open Graph dinamis) hanya tersedia pada deployment Vercel
 dan tidak dilayani server mandiri.
@@ -413,7 +462,8 @@ Aturan mainnya:
   peramban, kota/lokasi pilihan, preferensi, riwayat peringatan perangkat
   itu) dan status aman yang Anda kirim sendiri lewat tombol status: id
   perangkat anonim, jenis status, waktu, label wilayah, dan titik lokasi
-  yang dibulatkan ±100 m. Status latihan ditandai terpisah. Riwayat dan
+  yang dibulatkan ±100 m. Hitungan orang sekitar yang dibaca publik
+  hanya berupa angka agregat anonim. Riwayat dan
   kesehatan langganan hanya dapat dibaca oleh endpoint pemiliknya.
 - **Fasilitas terdekat**: koordinat dibulatkan ±100 m di klien dan server
   sebelum diteruskan ke OpenStreetMap/Overpass.
@@ -426,10 +476,11 @@ npm test
 ```
 
 Suite pengujian memakai test runner bawaan Node (`node --test`) dan saat ini
-berisi **169 pengujian** yang mencakup aturan anti-false-alarm, migrasi dan
+berisi **198 pengujian** yang mencakup aturan anti-false-alarm, migrasi dan
 validasi langganan, preferensi/jam tenang, kesehatan sumber dan cadangan,
 perkiraan MMI, GPS dan privasi lokasi, kesiapsiagaan keluarga, fasilitas
-terdekat (termasuk cermin Overpass), status aman offline dan mode latihan Siaga Desa, serta kejujuran data basi. Seluruhnya harus
+terdekat (termasuk cermin Overpass), skor ancaman Mode Darurat (tiga tingkat, data basi, eskalasi), status
+aman offline, agregat hitungan aman/butuh bantuan, serta kejujuran data basi. Seluruhnya harus
 lolos sebelum perubahan digabungkan ke `main`.
 
 ## Deployment

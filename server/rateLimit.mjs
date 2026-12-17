@@ -31,6 +31,9 @@ export const RATE_LIMIT_CLASSES = {
   // Status aman: menulis data per perangkat; longgar untuk sinkronisasi
   // ulang setelah offline, tetap terbatas untuk mencegah spam.
   safetyStatus: { max: 60, windowMs: 10 * MINUTE },
+  // Hitungan agregat aman/butuh bantuan: dibaca saat panel/layar status
+  // dibuka dan setelah menandai; angka saja, tetap dibatasi per IP.
+  safetySummary: { max: 120, windowMs: 10 * MINUTE },
   api: { max: 600, windowMs: 10 * MINUTE }
 };
 
@@ -49,6 +52,7 @@ export function rateLimitClassForPath(pathname) {
     case '/api/push/public-key': return 'publicKey';
     case '/api/facilities': return 'facilities';
     case '/api/safety-status': return 'safetyStatus';
+    case '/api/safety-status/summary': return 'safetySummary';
     default: return 'api';
   }
 }

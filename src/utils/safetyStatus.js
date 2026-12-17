@@ -1,5 +1,5 @@
 /**
- * GeoSiaga Siaga Desa Tahap 1 — status aman offline + mode latihan.
+ * GeoSiaga Siaga Desa — status aman offline + hitungan agregat.
  *
  * Prinsip kejujuran & privasi:
  * - Status "Saya Aman" / "Butuh Bantuan" SELALU tersimpan dulu di perangkat
@@ -11,9 +11,12 @@
  *   desimal (±100 m). Label lokasi teks ikut agar status terbaca manusia.
  * - Identitas perangkat adalah id anonim acak yang dibuat di perangkat ini;
  *   tidak ada nama/akun yang dikarang.
- * - Skenario latihan selalu berlabel LATIHAN/SIMULASI dan sumbernya bukan
- *   BMKG. Data latihan yang tersinkron ditandai isTraining di server agar
- *   tidak tercampur status kejadian nyata.
+ * - Hitungan orang yang tampil adalah agregat anonim dari server
+ *   (GET /api/safety-status/summary): hanya angka aman / butuh bantuan,
+ *   tanpa nama, koordinat, atau id perangkat. Itu hitungan pengguna
+ *   GeoSiaga yang menandai status, bukan sensus resmi.
+ * - Entri lama bertanda isTraining (mode latihan yang sudah dihapus dari
+ *   UI) tidak ditampilkan dan tidak masuk hitungan nyata.
  */
 
 import { calculateDistance } from './geo.js';
@@ -23,8 +26,9 @@ export const SAFETY_STATUS_STORAGE_KEY = 'geosiaga_safety_status_v1';
 export const SAFETY_DEVICE_ID_KEY = 'geosiaga_safety_device_id';
 export const SAFETY_STATUS_MAX_ENTRIES = 50;
 export const SAFETY_SYNC_ENDPOINT = '/api/safety-status';
-export const TRAINING_LABEL = 'LATIHAN / SIMULASI';
-export const TRAINING_SOURCE = 'Skenario latihan GeoSiaga — bukan data BMKG, bukan kejadian nyata';
+export const SAFETY_SUMMARY_ENDPOINT = '/api/safety-status/summary';
+export const SAFETY_SUMMARY_RADIUS_KM = 50;
+export const SAFETY_SUMMARY_HOURS = 24;
 
 export const SAFETY_STATUSES = {
   aman: { label: 'Saya Aman', shortLabel: 'Aman' },
@@ -93,6 +97,7 @@ export function normalizeSafetyEntry(input) {
     status,
     createdAt,
     isTraining: input.isTraining === true,
+    eventId: cleanText(input.eventId, 160) || null,
     locationLabel: cleanText(input.locationLabel, 200),
     // Koordinat hanya dipertahankan bila pasangan lat/lon sama-sama valid.
     lat: lat !== null && lon !== null ? lat : null,
@@ -152,7 +157,7 @@ export function saveSafetyState(state, storage) {
  * Entri lahir dengan syncedAt=null (belum terkirim) — sinkronisasi adalah
  * langkah terpisah yang hanya menandai setelah server mengonfirmasi.
  */
-export function appendSafetyStatus(state, { status, location, gpsLocation, isTraining = false, now = new Date() } = {}) {
+export function appendSafetyStatus(state, { status, location, gpsLocation, eventId = null, now = new Date() } = {}) {
   if (!SAFETY_STATUSES[status]) return { state: normalizeSafetyState(state), entry: null };
   const createdAt = (now instanceof Date ? now : new Date(now)).toISOString();
   // Koordinat GPS presisi hanya dipakai bila memang ada; selain itu titik
@@ -169,7 +174,8 @@ export function appendSafetyStatus(state, { status, location, gpsLocation, isTra
     id: `status-${randomToken()}`,
     status,
     createdAt,
-    isTraining: isTraining === true,
+    isTraining: false,
+    eventId: cleanText(eventId, 160) || null,
     locationLabel: labelParts.join(', '),
     lat: point?.lat,
     lon: point?.lon,
@@ -184,10 +190,14 @@ export function pendingSafetyEntries(state) {
   return normalizeSafetyState(state).entries.filter((entry) => !entry.syncedAt);
 }
 
-export function latestSafetyEntry(state, { isTraining } = {}) {
-  const entries = normalizeSafetyState(state).entries;
-  if (isTraining === undefined) return entries[0] || null;
-  return entries.find((entry) => entry.isTraining === isTraining) || null;
+/** Status nyata terakhir; entri latihan lama tidak pernah ditampilkan. */
+export function latestSafetyEntry(state) {
+  return normalizeSafetyState(state).entries.find((entry) => !entry.isTraining) || null;
+}
+
+/** Riwayat status nyata di perangkat ini (entri latihan lama disembunyikan). */
+export function realSafetyEntries(state) {
+  return normalizeSafetyState(state).entries.filter((entry) => !entry.isTraining);
 }
 
 /** Tandai entri yang DIKONFIRMASI server; id lain tetap belum terkirim. */
@@ -252,47 +262,19 @@ export async function syncSafetyStatus({ storage, fetchImpl, endpoint = SAFETY_S
   return { ok: stillPending === 0, sent: confirmedIds.length, pending: stillPending, state: next };
 }
 
-/**
- * Skenario latihan gempa di dekat lokasi pengguna. Ini data CONTOH untuk
- * latihan, bukan kejadian nyata: label dan sumbernya wajib tampil di UI.
- */
-export function buildTrainingScenario(location, now = new Date()) {
-  const lat = Number(location?.lat);
-  const lon = Number(location?.lon);
-  const baseLat = Number.isFinite(lat) ? lat : -6.1805;
-  const baseLon = Number.isFinite(lon) ? lon : 106.8284;
-  const startedAt = (now instanceof Date ? now : new Date(now)).toISOString();
-  const place = cleanText(location?.name, 80) || 'wilayah Anda';
-  return {
-    isTraining: true,
-    label: TRAINING_LABEL,
-    title: `${TRAINING_LABEL}: Gempa contoh M 6,1 di dekat ${place}`,
-    magnitude: 6.1,
-    depth: '18 km',
-    wilayah: `Contoh episenter latihan di dekat ${place}`,
-    potensi: 'LATIHAN: anggap berpotensi tsunami untuk melatih evakuasi ke tempat tinggi',
-    lat: Math.round((baseLat + 0.12) * 1000) / 1000,
-    lon: Math.round((baseLon + 0.08) * 1000) / 1000,
-    dateTime: startedAt,
-    epoch: Date.parse(startedAt),
-    sumber: TRAINING_SOURCE,
-    startedAt
-  };
-}
-
-function guidanceForEvent(event, isTraining) {
+function guidanceForEarthquake(event) {
   const potensi = String(event?.potensi || '').toLowerCase();
   const tsunamiMentioned =
-    potensi.includes('tsunami') && !potensi.includes('tidak berpotensi') && !potensi.includes('belum diketahui');
+    potensi.includes('tsunami') &&
+    !potensi.includes('tidak berpotensi') &&
+    !potensi.includes('belum diketahui');
   const lines = [
     'Jauhi bangunan retak, tiang, dan kaca. Lindungi kepala.',
     'Periksa diri dan orang terdekat. Bila ada yang terluka parah, hubungi 112.'
   ];
   if (tsunamiMentioned) {
     lines.unshift(
-      isTraining
-        ? 'LATIHAN evakuasi tsunami: bergerak ke tempat tinggi atau jauh dari pantai sekarang, jangan menunggu.'
-        : 'Ada potensi tsunami: bergerak ke tempat tinggi atau jauh dari pantai sekarang, jangan menunggu sirene.'
+      'Ada potensi tsunami: bergerak ke tempat tinggi atau jauh dari pantai sekarang, jangan menunggu sirene.'
     );
   } else if (potensi.includes('belum diketahui')) {
     lines.unshift('Potensi tsunami belum diketahui. Bila di dekat pantai dan guncangan kuat/lama, segera ke tempat tinggi.');
@@ -302,24 +284,45 @@ function guidanceForEvent(event, isTraining) {
 }
 
 /**
- * Ringkasan satu layar mode darurat: apa yang terjadi, seberapa dekat,
- * perkiraan dampak (berlabel perkiraan), dan langkah tindakan.
- * Tanpa data kejadian: dinyatakan apa adanya, tidak diklaim aman.
+ * Ringkasan satu layar Mode Darurat / layar status keselamatan.
+ * - Bila ada bahaya dekat (objek dari detectNearbyDanger), ringkasan
+ *   memakai bahaya itu: apa yang terjadi, seberapa dekat, langkah tindakan.
+ * - Bila tidak ada bahaya dekat, layar status menyatakan apa adanya dan
+ *   TIDAK mengklaim keadaan aman; data yang kosong/gagal bukan jaminan.
+ * - Gempa tunggal tetap bisa diringkas (earthquake) untuk kompatibilitas.
  */
-export function buildEmergencySummary({ earthquake, location, isTraining = false, now = Date.now() } = {}) {
+export function buildEmergencySummary({ danger, earthquake, location, now = Date.now() } = {}) {
+  if (danger && danger.id) {
+    return {
+      hasEvent: true,
+      kind: danger.kind || 'darurat',
+      title: danger.title || 'Mode Darurat',
+      headline: danger.headline || 'Peringatan darurat',
+      detail: danger.detail || '',
+      distanceKm: Number.isFinite(Number(danger.distanceKm)) ? Number(danger.distanceKm) : null,
+      distanceText: danger.distanceText || '',
+      mmiText: danger.mmiText || null,
+      guidance: Array.isArray(danger.guidance) && danger.guidance.length
+        ? danger.guidance
+        : guidanceForEarthquake(danger.earthquake),
+      sourceLine: danger.sourceLine || 'Sumber kejadian: belum tersedia'
+    };
+  }
+
   const event = earthquake && Number.isFinite(Number(earthquake.magnitude)) ? earthquake : null;
   if (!event) {
     return {
       hasEvent: false,
-      isTraining,
-      title: isTraining ? `${TRAINING_LABEL}: Mode Darurat` : 'Mode Darurat',
-      headline: 'Belum ada data kejadian yang bisa ditampilkan.',
+      kind: null,
+      title: 'Status Keselamatan',
+      headline: 'Belum ada bahaya dekat yang terdeteksi dari data yang tersedia.',
       detail:
-        'Ini bukan berarti keadaan aman. Periksa informasi resmi BMKG/BPBD, dan gunakan tombol status di bawah untuk memberi kabar.',
+        'Panel darurat hanya tampil bila ada bahaya dekat yang mengancam dari data nyata. Ini bukan berarti keadaan aman — periksa informasi resmi BMKG/BPBD, dan gunakan tombol status di bawah untuk memberi kabar.',
       distanceKm: null,
+      distanceText: '',
       mmiText: null,
-      guidance: guidanceForEvent(null, isTraining),
-      sourceLine: isTraining ? TRAINING_SOURCE : 'Sumber kejadian: belum tersedia'
+      guidance: guidanceForEarthquake(null),
+      sourceLine: 'Sumber kejadian: belum ada bahaya dekat yang melewati ambang peringatan'
     };
   }
 
@@ -331,7 +334,7 @@ export function buildEmergencySummary({ earthquake, location, isTraining = false
       ? calculateDistance(location.lat, location.lon, event.lat, event.lon)
       : null;
   const mmi =
-    distanceKm !== null
+    distanceKm !== null && Number.isFinite(distanceKm)
       ? estimateMmi({ magnitude: event.magnitude, depth: event.depth, distanceKm })
       : null;
   const epoch = Number(event.epoch) || Date.parse(event.dateTime || '');
@@ -347,8 +350,8 @@ export function buildEmergencySummary({ earthquake, location, isTraining = false
 
   return {
     hasEvent: true,
-    isTraining,
-    title: isTraining ? `${TRAINING_LABEL}: Gempa contoh` : 'Peringatan gempa',
+    kind: 'gempa',
+    title: 'Peringatan gempa',
     headline: `Gempa M ${Number(event.magnitude).toFixed(1).replace('.', ',')} — ${cleanText(event.wilayah, 160) || 'wilayah belum diketahui'}`,
     detail: [
       event.depth ? `Kedalaman ${event.depth}` : null,
@@ -363,20 +366,15 @@ export function buildEmergencySummary({ earthquake, location, isTraining = false
         ? `Sekitar ${Math.round(distanceKm)} km dari ${cleanText(location?.name, 80) || 'lokasi Anda'}`
         : 'Jarak dari lokasi Anda belum bisa dihitung.',
     mmiText: mmi ? formatMmiEstimate(mmi) : null,
-    guidance: guidanceForEvent(event, isTraining),
-    sourceLine: isTraining
-      ? TRAINING_SOURCE
-      : `Sumber resmi: ${cleanText(event.sumber, 60) || 'BMKG'}${event.dateTime ? ` • ${cleanText(event.dateTime, 60)}` : ''}`
+    guidance: guidanceForEarthquake(event),
+    sourceLine: `Sumber resmi: ${cleanText(event.sumber, 60) || 'BMKG'}${event.dateTime ? ` • ${cleanText(event.dateTime, 60)}` : ''}`
   };
 }
 
 /** Teks bagikan status + lokasi untuk WhatsApp (pengguna meninjau & mengirim sendiri). */
-export function buildSafetyShareText({ entry, location, gpsLocation, isTraining = false } = {}) {
+export function buildSafetyShareText({ entry, location, gpsLocation } = {}) {
   const statusLabel = entry?.status ? SAFETY_STATUSES[entry.status]?.label : null;
   const lines = [];
-  if (isTraining || entry?.isTraining) {
-    lines.push(`${TRAINING_LABEL} GeoSiaga — ini pesan latihan, bukan kejadian nyata.`);
-  }
   lines.push(
     statusLabel
       ? `Kabar dari GeoSiaga: ${statusLabel}.`
@@ -408,4 +406,63 @@ export function buildSafetyShareText({ entry, location, gpsLocation, isTraining 
   }
   lines.push('Mohon balas pesan ini bila sudah menerima. Terima kasih.');
   return lines.join('\n');
+}
+
+/**
+ * Ambil hitungan agregat anonim dari server: berapa pengguna GeoSiaga di
+ * sekitar lokasi (radius 50 km, 24 jam terakhir) yang terakhir menandai
+ * Aman / Butuh Bantuan. Tanpa koordinat, server menghitung nasional.
+ * Gagal/offline -> { ok:false } jujur, bukan angka nol karangan.
+ */
+export async function fetchSafetySummary({
+  lat,
+  lon,
+  radiusKm = SAFETY_SUMMARY_RADIUS_KM,
+  hours = SAFETY_SUMMARY_HOURS,
+  fetchImpl,
+  endpoint = SAFETY_SUMMARY_ENDPOINT
+} = {}) {
+  const doFetch = fetchImpl || (typeof fetch !== 'undefined' ? fetch : null);
+  if (!doFetch) return { ok: false, reason: 'unsupported' };
+  const params = new URLSearchParams();
+  const nLat = Number(lat);
+  const nLon = Number(lon);
+  if (Number.isFinite(nLat) && Number.isFinite(nLon)) {
+    params.set('lat', String(Math.round(nLat * 1000) / 1000));
+    params.set('lon', String(Math.round(nLon * 1000) / 1000));
+    params.set('radiusKm', String(radiusKm));
+  }
+  params.set('hours', String(hours));
+  let response;
+  try {
+    response = await doFetch(`${endpoint}?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal:
+        typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+          ? AbortSignal.timeout(10000)
+          : undefined
+    });
+  } catch {
+    return { ok: false, reason: 'network' };
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok || !body || body.ok !== true) {
+    return { ok: false, reason: response.status === 429 ? 'rate-limited' : 'server' };
+  }
+  return {
+    ok: true,
+    aman: Math.max(0, Math.round(Number(body.aman) || 0)),
+    butuhBantuan: Math.max(0, Math.round(Number(body.butuhBantuan) || 0)),
+    total: Math.max(0, Math.round(Number(body.total) || 0)),
+    scope: body.scope === 'nasional' ? 'nasional' : 'radius',
+    radiusKm: Number.isFinite(Number(body.radiusKm)) ? Number(body.radiusKm) : null,
+    hours: Number.isFinite(Number(body.hours)) ? Number(body.hours) : hours,
+    updatedAt: validIso(body.updatedAt)
+  };
 }

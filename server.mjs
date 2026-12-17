@@ -37,7 +37,7 @@ import {
   startPushWatcher
 } from './server/push.mjs';
 import { clientIpFromHeaders, createRateLimiters } from './server/rateLimit.mjs';
-import { safetyStatusHandler } from './server/safetyStatus.mjs';
+import { safetyStatusHandler, safetySummaryHandler } from './server/safetyStatus.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const DIST_DIR = resolve(__dirname, 'dist');
@@ -79,7 +79,8 @@ const API_ROUTES = {
   '/api/push/test': pushTestHandler,
   '/api/push/status': pushStatusHandler,
   '/api/push/simulasi': pushSimulasiHandler,
-  '/api/safety-status': safetyStatusHandler
+  '/api/safety-status': safetyStatusHandler,
+  '/api/safety-status/summary': safetySummaryHandler
   // '/api/og' hanya tersedia di Vercel (butuh @vercel/og)
 };
 

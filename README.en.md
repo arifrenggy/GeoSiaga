@@ -55,6 +55,24 @@ Push alerts** and an emergency alarm you can install on your home screen.
   OpenStreetMap/Overpass. If Overpass is busy or times out, the app says so
   honestly instead of showing a misleading empty list; successful results are
   cached for 12 hours.
+- **Siaga Desa emergency mode (threat score)** — no permanent red panel and
+  no training mode. Each nearby hazard from real data already loaded by the
+  app gets a 0–100 threat score combining event strength (magnitude +
+  estimated MMI at your location, volcano level, hotspot distance/age, rain
+  intensity), distance, and data freshness. Score < 35 shows nothing,
+  35–54 shows a small yellow "waspada" banner, and ≥ 55 shows the red
+  emergency panel and one-screen emergency mode. Stale data can never
+  trigger the red panel (capped at waspada, labelled as last stored data),
+  and empty data is never claimed safe. Marking **Saya Aman** (I'm safe)
+  for an event hides its panel and is remembered on the device; it returns
+  only for a new hazard or a real escalation (score up ≥ 10 / tier up).
+  **Butuh Bantuan** (need help) keeps emergency access visible. Safe/help
+  status works offline first and syncs when online. The panel and status
+  screen show an anonymous aggregate count of GeoSiaga users within 50 km
+  (last 24 hours) who last marked safe / need help — numbers only, no
+  names, coordinates, or device ids, and labelled as not an official
+  census. A small **Status keselamatan** link on the home screen opens
+  status, history, and counts without a permanent panel.
 - **Operational reliability** — public source-health panel (BMKG, Open-Meteo,
   NASA FIRMS, PVMBG/MAGMA), watcher heartbeat monitoring, daily push-data
   backups, per-IP rate limiting, and an offline-capable PWA shell.
@@ -164,6 +182,8 @@ All endpoints are rate-limited per IP. 🔒 requires the `x-sim-key` header.
 | POST | `/api/push/self-test` | Test alarm to your own registered device only |
 | GET | `/api/push/status` | Watcher and data-source health, subscriber count |
 | POST | `/api/push/test` 🔒 / `/api/push/simulasi` 🔒 | Admin test alarm / labelled emergency simulation |
+| POST | `/api/safety-status` | Sync I'm-safe / need-help status per anonymous device (idempotent) |
+| GET | `/api/safety-status/summary?lat=…&lon=…&radiusKm=50&hours=24` | Anonymous aggregate safe / need-help counts (latest status per device in the window; no coordinates = national; numbers only, no personal data) |
 
 ## Push alerts
 
