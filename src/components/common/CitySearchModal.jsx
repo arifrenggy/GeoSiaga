@@ -408,8 +408,8 @@ export function CitySearchModal({ isOpen, onClose, onSelectCity, currentCity = {
         </div>
 
         {/* Footer info */}
-        <div style={{ padding: '0.85rem 1.25rem', borderTop: 'var(--border-thick)', backgroundColor: 'var(--bg-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)' }}>
-          <span>Tekan ESC untuk menutup</span>
+        <div className="city-modal-footer" style={{ padding: '0.85rem 1.25rem', borderTop: 'var(--border-thick)', backgroundColor: 'var(--bg-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)' }}>
+          <span className="esc-hint">Tekan ESC untuk menutup</span>
           <span>BMKG Official 38 Provinsi (515 Wilayah)</span>
         </div>
       </div>

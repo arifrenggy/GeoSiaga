@@ -1,11 +1,11 @@
 // Versi cache dan daftar precache di bawah disuntikkan plugin Vite saat
 // build (lihat vite.config.js + src/utils/precacheManifest.js). Di dev /
 // sebelum build, penandanya tetap ada dan SW memakai fallback shell saja.
-// Naikkan awalan v114 bila strategi cache berubah secara manual.
+// Naikkan awalan v115 bila strategi cache berubah secara manual.
 const CACHE_VERSION = '__GEOSIAGA_CACHE_VERSION__';
 const CACHE_NAME = CACHE_VERSION.startsWith('__')
-  ? 'geosiaga-v114-dev'
-  : `geosiaga-v114-${CACHE_VERSION}`;
+  ? 'geosiaga-v115-dev'
+  : `geosiaga-v115-${CACHE_VERSION}`;
 const TILE_CACHE = 'geosiaga-tiles-v1';
 const TILE_CACHE_MAX = 300;
 // Aset hasil build (JS/CSS hash, termasuk chunk panduan darurat) agar
@@ -239,12 +239,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || '🚨 GeoSiaga';
   const options = {
     body: data.body || '',
-    icon: '/logo.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-    badge: '/logo.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
     tag: data.tag,
     silent: false, // biarkan sistem memutar suara notifikasi (alarm perangkat)
     requireInteraction: isUrgent ? true : data.requireInteraction === true,

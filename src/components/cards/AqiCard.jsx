@@ -122,7 +122,7 @@ export function AqiCard({ data, loading }) {
       </p>
 
       {/* Pollutant Breakdown Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.5rem' }}>
         <div style={{ padding: '0.5rem 0.35rem', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--bg-muted)', textAlign: 'center', border: 'var(--border-thick)' }}>
           <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)', fontWeight: '700' }}>PM2.5</span>
           <div style={{ fontSize: '0.875rem', fontWeight: '800', color: 'var(--text-main)' }}>{pollutant(current.pm25)}</div>

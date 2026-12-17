@@ -175,40 +175,35 @@ export function ShareCardModal({ isOpen, onClose, location, airQualityData, weat
         return currentY + lineHeight;
       };
 
-      // Infographic Header + logo GeoSiaga (pin lokasi + gelombang seismik)
+      // Infographic Header + logo GeoSiaga (Huruf G Sinyal)
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(80, 55, 120, 120, 26);
       else ctx.rect(80, 55, 120, 120);
       ctx.fillStyle = '#0F172A';
       ctx.fill();
       ctx.save();
-      ctx.translate(80, 55);
-      ctx.scale(120 / 512, 120 / 512);
+      ctx.translate(80 + 120 * 0.1, 55 + 120 * 0.1);
+      ctx.scale((120 * 0.8) / 512, (120 * 0.8) / 512);
+      // Lengkung G terbuka (sinyal menyebar)
       ctx.beginPath();
-      ctx.moveTo(256, 452);
-      ctx.bezierCurveTo(256, 452, 108, 293.4, 108, 190);
-      ctx.arc(256, 190, 148, Math.PI, 0);
-      ctx.bezierCurveTo(404, 293.4, 256, 452, 256, 452);
+      ctx.arc(256, 256, 150, Math.PI / 6, -Math.PI / 6, true);
+      ctx.strokeStyle = '#0D9488';
+      ctx.lineWidth = 64;
+      ctx.stroke();
+      // Palang hijau (arah tindakan) + kaki
+      ctx.beginPath();
+      ctx.moveTo(255, 222);
+      ctx.lineTo(450, 222);
+      ctx.lineTo(450, 362);
+      ctx.lineTo(386, 362);
+      ctx.lineTo(386, 286);
+      ctx.lineTo(255, 286);
+      ctx.closePath();
       ctx.fillStyle = '#10B981';
       ctx.fill();
+      // Titik kuning (lokasi pengguna)
       ctx.beginPath();
-      ctx.arc(256, 190, 88, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(184, 190);
-      ctx.lineTo(224, 190);
-      ctx.lineTo(244, 140);
-      ctx.lineTo(272, 244);
-      ctx.lineTo(290, 190);
-      ctx.lineTo(328, 190);
-      ctx.strokeStyle = '#0F172A';
-      ctx.lineWidth = 24;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(244, 140, 17, 0, Math.PI * 2);
+      ctx.arc(256, 254, 34, 0, Math.PI * 2);
       ctx.fillStyle = '#F59E0B';
       ctx.fill();
       ctx.restore();

@@ -132,6 +132,7 @@ function CustomMapControls({ onResetNusantara, onFocusCity, cityName }) {
         zIndex: 1000,
         display: 'flex',
         flexDirection: 'column',
+        alignItems: 'flex-end',
         gap: '6px'
       }}
     >
@@ -141,8 +142,8 @@ function CustomMapControls({ onResetNusantara, onFocusCity, cityName }) {
           title="Zoom In (Perbesar)"
           aria-label="Perbesar peta"
           style={{
-            width: '36px',
-            height: '36px',
+            width: '44px',
+            height: '44px',
             backgroundColor: 'var(--bg-card)',
             color: 'var(--text-main)',
             border: 'none',
@@ -163,8 +164,8 @@ function CustomMapControls({ onResetNusantara, onFocusCity, cityName }) {
           title="Zoom Out (Perkecil)"
           aria-label="Perkecil peta"
           style={{
-            width: '36px',
-            height: '36px',
+            width: '44px',
+            height: '44px',
             backgroundColor: 'var(--bg-card)',
             color: 'var(--text-main)',
             border: 'none',

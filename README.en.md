@@ -1,6 +1,7 @@
 # GeoSiaga — Indonesia Earthquake (BMKG), Tsunami, Volcano, Wildfire, Air Quality & Weather Monitoring PWA
 
 <p align="center"><img src="public/logo.svg" alt="Logo GeoSiaga" width="96" height="96" /></p>
+<p align="center"><em>The “Signal G” logo: an open G like a spreading warning signal, a green bar for action/evacuation direction, and a yellow dot for the alert user’s location.</em></p>
 
 **GeoSiaga** is an Indonesian-language progressive web app (PWA) that answers one
 question for your location in Indonesia: **"Am I safe here right now, and what
