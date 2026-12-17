@@ -37,6 +37,7 @@ import { SourceStatusPanel } from './components/common/SourceStatusPanel';
 import { makeMeta, sourceStatus } from './utils/dataMeta.js';
 import { zoneLabel } from './utils/timezone.js';
 import { calculateDistance } from './utils/geo.js';
+import { calculateEcoHealthScore } from './utils/healthIndex.js';
 import { Download, AlertTriangle, X, Loader2, WifiOff, ShieldAlert, Users } from 'lucide-react';
 import {
   appendSafetyStatus,
@@ -695,6 +696,18 @@ export function App() {
   // Alerts
   const currentAqi = airQualityData?.current?.aqi || 0;
   const isAqiAlert = currentAqi > 150;
+  // Skor Eco-Health untuk baris detail tren udara: hanya dari nilai
+  // nyata semua komponen, sama seperti EcoHealthCard.
+  const ecoInputs = [
+    airQualityData?.current?.aqi,
+    weatherData?.current?.temp,
+    weatherData?.current?.humidity,
+    weatherData?.current?.uvIndex,
+    airQualityData?.current?.pm25
+  ];
+  const ecoScore = ecoInputs.every((value) => Number.isFinite(value))
+    ? calculateEcoHealthScore(...ecoInputs).score
+    : null;
   const isQuakeAlert = latestEarthquake && latestEarthquake.magnitude >= 5.5;
 
   const sourceItems = [
@@ -1319,8 +1332,16 @@ export function App() {
       {/* Row 2: UV + Hourly Chart */}
       <div className="dashboard-grid-2">
         <UvCard uvIndex={weatherData?.current?.uvIndex ?? 0} loading={loading} meta={weatherData?.meta} />
-        <Suspense fallback={<ComponentSkeleton height="240px" label="Memuat Grafik Tren AQI..." />}>
-          <AqiChart hourlyData={airQualityData?.hourly} timezone={zoneLabel(airQualityData?.timezone || airQualityData?.meta?.timezone)} />
+        <Suspense fallback={<ComponentSkeleton height="240px" label="Memuat tren kualitas udara..." />}>
+          <AqiChart
+            hourlyData={airQualityData?.hourly}
+            timezone={zoneLabel(airQualityData?.timezone || airQualityData?.meta?.timezone)}
+            current={airQualityData?.current}
+            locationName={location.name}
+            ecoScore={ecoScore}
+            stale={Boolean(airQualityData?.meta?.stale || airQualityData?.meta?.error)}
+            loading={loading}
+          />
         </Suspense>
       </div>
 

@@ -27,7 +27,9 @@ export async function fetchAirQualityData(lat, lon, forceRefresh = false) {
   }
 
   try {
-    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${safeLat}&longitude=${safeLon}&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust&hourly=us_aqi,pm2_5,pm10,carbon_monoxide,ozone&timezone=auto&forecast_days=3`;
+    // past_days=6: strip tren 7 hari bahasa awam memakai data per jam
+    // Open-Meteo yang sama (rata-rata harian US AQI), bukan snapshot lokal.
+    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${safeLat}&longitude=${safeLon}&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust&hourly=us_aqi,pm2_5,pm10,carbon_monoxide,ozone&timezone=auto&past_days=6&forecast_days=3`;
     const res = await fetch(url, {
       headers: { Accept: 'application/json' },
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined

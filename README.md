@@ -90,7 +90,12 @@ Lihat [Penafian Keselamatan](#penafian-keselamatan).
   indeks bahaya kebakaran (FDRS) per kota.
 - **Kualitas udara** — **US AQI** dari Open-Meteo Air Quality (model
   Copernicus), PM2.5, dan polutan lain. Nilai ini **bukan ISPU** Indonesia,
-  jadi angkanya bisa berbeda dari ISPU KLHK/BMKG.
+  jadi angkanya bisa berbeda dari ISPU KLHK/BMKG. Trennya ditampilkan dalam
+  **bahasa awam**: satu kalimat kondisi udara hari ini, strip warna per hari
+  selama 7 hari (rata-rata harian US AQI dari data per jam Open-Meteo, selalu
+  dengan kata kategorinya; hari yang datanya belum cukup tampil abu-abu
+  "belum ada data"), ringkasan membaik/memburuk/stabil, dan grafik per jam
+  sebagai detail yang bisa dibuka.
 - **Cuaca & UV** — kondisi saat ini, prakiraan, peluang dan intensitas hujan,
   serta indeks UV dari Open-Meteo, mengikuti zona waktu lokasi (WIB/WITA/WIT).
 - **Skor Eco-Health** — ringkasan komposit kondisi lingkungan lokasi Anda
